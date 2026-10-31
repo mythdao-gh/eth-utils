@@ -1,6 +1,8 @@
 # Utils — shared utilities repo + native authorization framework
 
-Status: DRAFT v1 (2026-10-30). Two coupled moves, planned together:
+Status: DRAFT v1.1 (2026-10-30). v1.1: authorizations use EIP-712 typed data
+(not raw digests) — wallets present typed-data signing UX and often refuse
+raw digests, so wallet compat requires the full 712 envelope. Two coupled moves, planned together:
 
 1. **Consolidation**: one `utils/` repo holding `contract-api/` and
    `batchcalls/` (history preserved), plus the new `auth/` library.
@@ -102,11 +104,22 @@ abstract contract AuthCore {
   accounts pass raw-digest 1271 today (Cell: `isValidSignature(bytes32,
   bytes)` against the SLH-DSA registry/raw scheme), so a 7,856-byte
   signature Just Works with zero token-side special-casing.
-- **Digest domain**: `keccak256("GKAUTH1" ‖ block.chainid ‖
-  address(this) ‖ actionTag ‖ abi.encode(params))` — chain- and
-  contract-bound, action-tagged (EIP-712's structural role without the
-  registry ceremony; our accounts verify *digests*, not typed data, so
-  full 712 buys nothing here).
+- **Digest**: full EIP-712 typed data — `keccak256(0x1901 ‖
+  domainSeparator ‖ structHash)`. Wallet compat demands it (v1.1): wallets
+  render typed-data signing and many refuse raw digests. The domain is
+  `{name, version: "1", chainId, verifyingContract}`; each authorized
+  method gets its own struct, using EIP-3009's exact typehashes where
+  applicable (`TransferWithAuthorization(address from,address to,uint256
+  value,uint256 validAfter,uint256 validBefore,bytes32 nonce)` etc.) so
+  USDC-style tooling recognizes them.
+- **Proxy safety**: OZ's non-upgradeable `EIP712` stores the domain in
+  immutables, which do NOT propagate through beacon proxies — the base must
+  use the ERC-7201-storage EIP-712 pattern (EIP712Upgradeable-style) so
+  fakeable's proxies get correct per-instance domains.
+- **Signer side**: contract-api builds the typed-data object (ethers
+  `TypedDataEncoder`); SLH-DSA accounts sign `hashTypedData(...)` as their
+  raw digest (their 1271 receives exactly that digest); Safe wraps it in
+  SafeMessage per its 1271.
 - **Nonces**: random 32-byte (EIP-3009 style), never sequential — authorizers
   can issue many independent authorizations without ordering coupling.
 
@@ -190,20 +203,22 @@ slhdsa-raw).
 
 ## Open questions
 
-1. **`approveWithAuthorization` scope**: keep (permit-parity) or drop
+1. ~~EIP-712 vs raw digest~~ — resolved v1.1: EIP-712 typed data (wallet
+   signing UX requires it).
+2. **`approveWithAuthorization` scope**: keep (permit-parity) or drop
    (approvals are the footgun this design otherwise avoids)? Lean: keep —
    our smart accounts need *some* allowance path for resolver-style flows,
    and it's generated, not hand-maintained.
-2. **AuthCore inheritance vs library**: mixin base contract (storage slot
+3. **AuthCore inheritance vs library**: mixin base contract (storage slot
    for the nonce mapping — ERC-7201 namespaced for fakeable compat) vs an
    external library the token delegatecalls? Lean: ERC-7201 namespaced
    abstract base.
-3. **consolidation timing vs worker CI**: utils push must not break the
+4. **consolidation timing vs worker CI**: utils push must not break the
    worker's pinned contract-api fetch. Options: push utils, THEN flip the
    old remote's default branch to a pointer commit, archive after the
    worker acks. (The worker terminal was offline at last check — relay on
    next contact.)
-4. **Do generated authorized twins also appear in the batch format?** (An
+5. **Do generated authorized twins also appear in the batch format?** (An
    `executeAuthorized` op wrapping a sub-batch would authorize a whole
    batch with one signature.) Lean: yes as a follow-up op once U-4 lands;
    not in the initial schema.
