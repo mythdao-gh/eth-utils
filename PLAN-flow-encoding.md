@@ -166,9 +166,8 @@ The inverse: GKE1-I → the executable program.
 
 ## Open questions
 
-1. **Interface registry scope** for `$bytes` decoding: a curated in-repo
-   table (auditable, small) vs 4byte-style lookup (broad, trustless-hostile)?
-   Lean: curated table; unknown selector = inflation failure.
+1. ~~**Interface registry scope**~~ RESOLVED: curated in-repo table;
+   unknown selector = inflation failure. Scope can be expanded later.
 2. **GKE1-I signing domain**: one domain per verifying contract (the
    deflator's address) vs a flow-specific domain? Lean: deflator-contract
    domain — the deflator is the thing being authorized.
