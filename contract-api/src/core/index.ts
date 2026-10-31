@@ -28,3 +28,5 @@ export {
   ERC7821_BATCH_MODE,
 } from "./smart-wallet.js";
 export type { SmartWalletDeps, WalletExecutor } from "./smart-wallet.js";
+export * from "./signers.js";
+export * from "./auth.js";
