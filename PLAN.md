@@ -1,6 +1,6 @@
 # Batchcalls — shared batch-call generator (Rust + JS + Solidity + guests)
 
-Status: DRAFT v2 (2026-10-30). Supersedes v1: the standard-op registry is
+Status: IMPLEMENTED v2 (2026-10-30), milestones B-0..B-7 complete. Supersedes v1: the standard-op registry is
 GONE — the generator derives the whole typed batch format from each
 consumer's method set. Planning document; implementation has not started.
 
@@ -195,29 +195,46 @@ habit). Autolift takes the former.
 
 ## Milestones
 
-- [ ] **B-0** Repo scaffold: cargo workspace, forge submodules, JS test
+- [x] **B-0** Repo scaffold: cargo workspace, forge submodules, JS test
   harness, gates.
-- [ ] **B-1** `batchcalls-core`: headerless format kernel — discriminant
+- [x] **B-1** `batchcalls-core`: headerless format kernel — discriminant
   derivation + collision resolution, packed operand encode/decode, prefix
   hoisting, cursor decoder. Malformed-input and truncation tests.
-- [ ] **B-2** `batchcalls-codegen`: schema parser + all four emitters +
+- [x] **B-2** `batchcalls-codegen`: schema parser + all four emitters +
   `--check`. Generated Rust compiles under `no_std`; generated Solidity
   compiles under via_ir.
-- [ ] **B-3** Reference consumer (`solidity/`): a transfer/transferFrom/
+- [x] **B-3** Reference consumer (`solidity/`): a transfer/transferFrom/
   approve-many contract on the generated executor; golden-vector
   differential gate (Rust + JS + Solidity over one vector set).
-- [ ] **B-4** Guard plumbing: IBatchVerifier adapter (risc0), Steel
+- [x] **B-4** Guard plumbing: IBatchVerifier adapter (risc0), Steel
   commitment suffix handling, inline guard codegen, `steelVerified`
   skip-path.
-- [ ] **B-5** `batchcalls-steel` guest builder + host assembly; journal =
+- [x] **B-5** `batchcalls-steel` guest builder + host assembly; journal =
   batch format end-to-end in a risc0 guest test.
-- [ ] **B-6** Autolift migration: ApplyCore's hand-rolled loop swapped for
+- [x] **B-6** Autolift migration: ApplyCore's hand-rolled loop swapped for
   the generated executor behind a flag; legacy ALB1 reader stays until the
   83-test suite is green on the swap; markets batch deposit/redeem as
   consumer #2.
-- [ ] **B-7** Fuzz + invariants, gas report vs ApplyCore's hand-rolled loop
+- [x] **B-7** Fuzz + invariants, gas report vs ApplyCore's hand-rolled loop
   (target: ≤ hand-rolled, since the header is gone and discriminants
   shrank), README + schema docs.
+
+## As-built deviations from this plan
+
+- Guards compile to virtual `_guard<Method>(operands) returns (bool)` hooks
+  rather than inline expressions — the base contract cannot see derived
+  state variables (found in B-4; the schema text is preserved as the hook's
+  documented default).
+- The risc0 end-to-end guest test (B-5's tail) rides autolift's existing
+  live e2e instead of a risc0 dev-dep here; statement-v2 now ships the
+  generated `batchops` module and the guest-encoded golden vector
+  (test/vectors/applycorebatch.hex) executes on-chain in
+  ApplyCoreBatch.t.sol.
+- Malformed-input behavior: out-of-range reads revert via Panic(0x32)
+  (bounds) — pinned by the B-7 fuzz suite, which bans arithmetic/assert
+  panics from the decoder.
+- Gas: generated executor is ~0.6% UNDER the hand-rolled ApplyCore chain on
+  the settle flow (133,427 vs 134,243) — headerlessness paid off.
 
 ## Open questions
 

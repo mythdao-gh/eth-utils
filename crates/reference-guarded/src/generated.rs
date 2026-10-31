@@ -10,6 +10,7 @@ pub const DISC_RELEASE: u8 = 0xfc;
 pub const DISC_TOUCH: u8 = 0x36;
 
 
+#[allow(non_snake_case)] // schema operand names are canonical
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op {
     Release {
@@ -20,6 +21,7 @@ pub enum Op {
 }
 
 /// Encode a program: prefix sections (deduped) then ops.
+#[allow(non_snake_case)]
 pub fn encode(ops: &[Op]) -> Vec<u8> {
     // Pass 1: collect deduped prefix values per section.
     for op in ops {
@@ -47,6 +49,7 @@ pub fn encode(ops: &[Op]) -> Vec<u8> {
 }
 
 /// Decode a program back into ops (zero-copy borrows).
+#[allow(non_snake_case)]
 pub fn decode(program: &[u8]) -> Result<Vec<Op>, DecodeError> {
     let mut c = Cursor::new(program);
     let mut ops = Vec::new();

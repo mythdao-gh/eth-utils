@@ -14,6 +14,7 @@ pub const DISC_APPROVEMANY: u8 = 0xbc;
 pub const DISC_NOTE: u8 = 0xdb;
 
 
+#[allow(non_snake_case)] // schema operand names are canonical
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op<'a> {
     TransferMany {
@@ -40,6 +41,7 @@ pub enum Op<'a> {
 }
 
 /// Encode a program: prefix sections (deduped) then ops.
+#[allow(non_snake_case)]
 pub fn encode(ops: &[Op<'_>]) -> Vec<u8> {
     // Pass 1: collect deduped prefix values per section.
     let mut prefix_0: Vec<[u8; 20]> = Vec::new(); // token
@@ -104,6 +106,7 @@ pub fn encode(ops: &[Op<'_>]) -> Vec<u8> {
 }
 
 /// Decode a program back into ops (zero-copy borrows).
+#[allow(non_snake_case)]
 pub fn decode(program: &[u8]) -> Result<Vec<Op<'_>>, DecodeError> {
     let mut c = Cursor::new(program);
     let prefix_0 = PrefixSection::decode(&mut c, 20)?; // token

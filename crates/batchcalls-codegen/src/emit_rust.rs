@@ -95,6 +95,7 @@ pub fn emit(model: &Model) -> String {
     writeln!(s).unwrap();
 
     // Op enum (borrowing for dynamic operands).
+    writeln!(s, "#[allow(non_snake_case)] // schema operand names are canonical").unwrap();
     writeln!(s, "#[derive(Clone, Debug, PartialEq, Eq)]").unwrap();
     writeln!(s, "pub enum Op{lt} {{").unwrap();
     for m in &model.methods {
@@ -112,6 +113,7 @@ pub fn emit(model: &Model) -> String {
 
     // Encoder.
     writeln!(s, "/// Encode a program: prefix sections (deduped) then ops.").unwrap();
+    writeln!(s, "#[allow(non_snake_case)]").unwrap();
     writeln!(s, "pub fn encode(ops: &[Op{lt_use}]) -> Vec<u8> {{").unwrap();
     writeln!(s, "    // Pass 1: collect deduped prefix values per section.").unwrap();
     for (i, p) in model.prefixes.iter().enumerate() {
@@ -173,6 +175,7 @@ pub fn emit(model: &Model) -> String {
 
     // Decoder.
     writeln!(s, "/// Decode a program back into ops (zero-copy borrows).").unwrap();
+    writeln!(s, "#[allow(non_snake_case)]").unwrap();
     writeln!(s, "pub fn decode(program: &[u8]) -> Result<Vec<Op{lt_use}>, DecodeError> {{").unwrap();
     writeln!(s, "    let mut c = Cursor::new(program);").unwrap();
     for (i, p) in model.prefixes.iter().enumerate() {
