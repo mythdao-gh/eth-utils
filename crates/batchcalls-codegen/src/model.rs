@@ -111,6 +111,7 @@ pub struct Model {
     pub contract: String,
     pub continue_mode: bool,
     pub steel_suffix: bool,
+    pub proof_verify: bool,
     pub methods: Vec<MethodModel>,
     pub prefixes: Vec<PrefixModel>,
 }
@@ -123,8 +124,8 @@ pub fn build_model(schema: &Schema) -> Result<Model> {
         bail!("over 256 methods — split the contract (PLAN OQ-1)");
     }
     for g in &schema.batch.guards {
-        if g != "steelSuffix" {
-            bail!("unknown batch guard {g:?} (known: steelSuffix)");
+        if g != "steelSuffix" && g != "proofVerify" {
+            bail!("unknown batch guard {g:?} (known: steelSuffix, proofVerify)");
         }
     }
 
@@ -199,6 +200,7 @@ pub fn build_model(schema: &Schema) -> Result<Model> {
         contract: schema.contract.name.clone(),
         continue_mode: schema.batch.continue_mode,
         steel_suffix: schema.batch.guards.iter().any(|g| g == "steelSuffix"),
+        proof_verify: schema.batch.guards.iter().any(|g| g == "proofVerify"),
         methods,
         prefixes,
     })

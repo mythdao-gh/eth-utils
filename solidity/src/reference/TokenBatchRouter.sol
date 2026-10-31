@@ -19,6 +19,10 @@ contract TokenBatchRouter is TokenBatchRouterBatchExec {
         _runBatchContinue(program);
     }
 
+    function _guardTransferMany(address, address, uint256 amount) internal pure override returns (bool) {
+        return amount > 0;
+    }
+
     function _opTransferMany(address token, address to, uint256 amount) internal override {
         require(MockERC20(token).transfer(to, amount), "transfer failed");
     }

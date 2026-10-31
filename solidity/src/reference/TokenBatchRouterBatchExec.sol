@@ -13,8 +13,18 @@ abstract contract TokenBatchRouterBatchExec {
     uint8 public constant DISC_APPROVEMANY = 0xbc; // TokenBatchRouter.approveMany(address,address,uint256)
     uint8 public constant DISC_NOTE = 0xdb; // TokenBatchRouter.note(bytes32,bytes,bool)
 
-    /// Decode and execute a packed batch.
+    /// Unguarded entrypoint: every inline guard executes.
     function _runBatch(bytes calldata _bcProgram) internal {
+        _execBatch(_bcProgram, false);
+    }
+
+    /// Continue-on-failure entrypoint.
+    function _runBatchContinue(bytes calldata _bcProgram) internal {
+        _execBatchContinue(_bcProgram, false);
+    }
+
+    /// The inline decode-execute loop.
+    function _execBatch(bytes calldata _bcProgram, bool _steelVerified) internal {
         uint256 _pos;
         uint256 _prefixN0; uint256 _prefixBase0; // token (20B entries)
         {
@@ -32,19 +42,19 @@ abstract contract TokenBatchRouterBatchExec {
             if (_disc == DISC_TRANSFERMANY) {
                 uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
                 require(_idx_token < _prefixN0, "batchcalls: prefix index");
-                address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+                address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
                 address to = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
                 uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
-                require((amount > 0), "batchcalls: guard transferMany");
+                require(_guardTransferMany(token, to, amount), "batchcalls: guard transferMany");
                 _opTransferMany(token, to, amount);
             }
             else if (_disc == DISC_TRANSFERFROMMANY) {
                 uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
                 require(_idx_token < _prefixN0, "batchcalls: prefix index");
-                address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+                address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
                 uint8 _idx_from = uint8(_bcProgram[_pos]); _pos += 1;
                 require(_idx_from < _prefixN1, "batchcalls: prefix index");
-                address from = address(bytes20( _bcProgram[_prefixBase1 + uint256(_idx_from) * 20 : _prefixBase1 + uint256(_idx_from) * 20 + 20] ));
+                address from = address(bytes20(_bcProgram[_prefixBase1 + uint256(_idx_from) * 20 : _prefixBase1 + uint256(_idx_from) * 20 + 20]));
                 address to = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
                 uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
                 _opTransferFromMany(token, from, to, amount);
@@ -52,7 +62,7 @@ abstract contract TokenBatchRouterBatchExec {
             else if (_disc == DISC_APPROVEMANY) {
                 uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
                 require(_idx_token < _prefixN0, "batchcalls: prefix index");
-                address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+                address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
                 address spender = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
                 uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
                 _opApproveMany(token, spender, amount);
@@ -68,8 +78,8 @@ abstract contract TokenBatchRouterBatchExec {
         }
     }
 
-    /// Decode and execute a packed batch (continue-on-failure).
-    function _runBatchContinue(bytes calldata _bcProgram) internal {
+    /// The inline decode-execute loop (continue-on-failure).
+    function _execBatchContinue(bytes calldata _bcProgram, bool _steelVerified) internal {
         uint256 _pos;
         uint256 _prefixN0; uint256 _prefixBase0; // token (20B entries)
         {
@@ -86,7 +96,7 @@ abstract contract TokenBatchRouterBatchExec {
             uint256 _opStart = _pos;
             uint8 _disc = uint8(_bcProgram[_pos]);
             uint256 _end = _bcSkip(_bcProgram, _opStart);
-            try this._bcExecOne(_bcProgram, _opStart) {} catch { emit OpFailed(_opIndex, _disc); }
+            try this._bcExecOne(_bcProgram, _opStart, _steelVerified) {} catch { emit OpFailed(_opIndex, _disc); }
             _pos = _end;
             _opIndex += 1;
         }
@@ -101,31 +111,31 @@ abstract contract TokenBatchRouterBatchExec {
             _pos += 32; // amount
             return _pos;
         }
-        if (_disc == DISC_TRANSFERFROMMANY) {
+        else if (_disc == DISC_TRANSFERFROMMANY) {
             _pos += 1; // token
             _pos += 1; // from
             _pos += 20; // to
             _pos += 32; // amount
             return _pos;
         }
-        if (_disc == DISC_APPROVEMANY) {
+        else if (_disc == DISC_APPROVEMANY) {
             _pos += 1; // token
             _pos += 20; // spender
             _pos += 32; // amount
             return _pos;
         }
-        if (_disc == DISC_NOTE) {
+        else if (_disc == DISC_NOTE) {
             _pos += 32; // tag
             { uint256 _l = uint256(uint16(bytes2(_bcProgram[_pos:_pos + 2]))); _pos += 2 + _l; } // data
             _pos += 1; // flag
             return _pos;
         }
-        revert("batchcalls: unknown discriminant");
+        else { revert("batchcalls: unknown discriminant"); }
     }
 
     /// Decode + execute ONE op from `_start`. External for try/catch;
     /// only callable by the contract itself.
-    function _bcExecOne(bytes calldata _bcProgram, uint256 _start) external {
+    function _bcExecOne(bytes calldata _bcProgram, uint256 _start, bool _steelVerified) external {
         require(msg.sender == address(this), "batchcalls: execOne is internal");
         uint256 _pos = _start;
         uint256 _pPos; // prefix table walk starts at the program head
@@ -143,19 +153,19 @@ abstract contract TokenBatchRouterBatchExec {
         if (_disc == DISC_TRANSFERMANY) {
             uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
             require(_idx_token < _prefixN0, "batchcalls: prefix index");
-            address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+            address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
             address to = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
             uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
-            require((amount > 0), "batchcalls: guard transferMany");
+            require(_guardTransferMany(token, to, amount), "batchcalls: guard transferMany");
             _opTransferMany(token, to, amount);
         }
         else if (_disc == DISC_TRANSFERFROMMANY) {
             uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
             require(_idx_token < _prefixN0, "batchcalls: prefix index");
-            address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+            address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
             uint8 _idx_from = uint8(_bcProgram[_pos]); _pos += 1;
             require(_idx_from < _prefixN1, "batchcalls: prefix index");
-            address from = address(bytes20( _bcProgram[_prefixBase1 + uint256(_idx_from) * 20 : _prefixBase1 + uint256(_idx_from) * 20 + 20] ));
+            address from = address(bytes20(_bcProgram[_prefixBase1 + uint256(_idx_from) * 20 : _prefixBase1 + uint256(_idx_from) * 20 + 20]));
             address to = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
             uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
             _opTransferFromMany(token, from, to, amount);
@@ -163,7 +173,7 @@ abstract contract TokenBatchRouterBatchExec {
         else if (_disc == DISC_APPROVEMANY) {
             uint8 _idx_token = uint8(_bcProgram[_pos]); _pos += 1;
             require(_idx_token < _prefixN0, "batchcalls: prefix index");
-            address token = address(bytes20( _bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20] ));
+            address token = address(bytes20(_bcProgram[_prefixBase0 + uint256(_idx_token) * 20 : _prefixBase0 + uint256(_idx_token) * 20 + 20]));
             address spender = address(bytes20(_bcProgram[_pos:_pos + 20])); _pos += 20;
             uint256 amount = uint256(bytes32(_bcProgram[_pos:_pos + 32])); _pos += 32;
             _opApproveMany(token, spender, amount);
@@ -185,4 +195,6 @@ abstract contract TokenBatchRouterBatchExec {
     function _opApproveMany(address token, address spender, uint256 amount) internal virtual;
     /// Hook for `TokenBatchRouter.note(bytes32,bytes,bool)`.
     function _opNote(bytes32 tag, bytes calldata data, bool flag) internal virtual;
+    /// Guard hook for `TokenBatchRouter.transferMany(address,address,uint256)` (default expression: `amount > 0`).
+    function _guardTransferMany(address token, address to, uint256 amount) internal view virtual returns (bool);
 }

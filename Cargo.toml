@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/reference-batch",
+    "crates/reference-guarded",
     "crates/batchcalls-core",
     "crates/batchcalls-codegen",
     "crates/batchcalls-steel",

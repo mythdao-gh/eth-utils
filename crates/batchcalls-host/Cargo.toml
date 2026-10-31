@@ -8,3 +8,4 @@ description = "host-side journal assembly and golden-vector emission"
 batchcalls-core = { path = "../batchcalls-core" }
 serde = { workspace = true, features = ["derive"] }
 hex = { workspace = true }
+sha2 = "0.11"
