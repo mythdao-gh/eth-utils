@@ -1,6 +1,6 @@
 # Utils — shared utilities repo + native authorization framework
 
-Status: DRAFT v1.1 (2026-10-30). v1.1: authorizations use EIP-712 typed data
+Status: IMPLEMENTED v1.1 (2026-10-31), U-0..U-5 complete. v1.1: authorizations use EIP-712 typed data
 (not raw digests) — wallets present typed-data signing UX and often refuse
 raw digests, so wallet compat requires the full 712 envelope. Two coupled moves, planned together:
 
@@ -188,18 +188,33 @@ slhdsa-raw).
 
 ## Milestones
 
-- [ ] **U-0** Consolidation: utils repo, subtree imports, remotes/tags,
+- [x] **U-0** Consolidation: utils repo, subtree imports, remotes/tags,
   consumer path rewires, old-repo archive commit, worker relay.
-- [ ] **U-1** `auth/` Solidity: AuthCore + AuthToken + mock 1271 signer +
+- [x] **U-1** `auth/` Solidity: AuthCore + AuthToken + mock 1271 signer +
   full forge suite (no consumers yet).
-- [ ] **U-2** contract-api signer envelopes (`authTransfer` etc. per
+- [x] **U-2** contract-api signer envelopes (`authTransfer` etc. per
   scheme) + JS golden vectors shared with the forge tests.
-- [ ] **U-3** batchcalls-codegen `[auth]` section: authorized twins in the
+- [x] **U-3** batchcalls-codegen `[auth]` section: authorized twins in the
   generated Solidity + encode-side auth envelope support.
-- [ ] **U-4** fakeable integration (base gains the surface; markets
+- [x] **U-4** fakeable integration (base gains the surface; markets
   inherits) + Cell-signed e2e vector.
-- [ ] **U-5** Differential fuzz (authorized ≡ direct), invariants, gas
+- [x] **U-5** Differential fuzz (authorized ≡ direct), invariants, gas
   report, READMEs; PLAN marked implemented.
+
+## As-built deviations
+
+- v1.1 (typed data) was applied before U-1 began, so AuthCore was born
+  EIP-712; the raw-digest domain scheme was never built.
+- The authorized twin (U-3) is at the BATCH level (`runBatchWithAuthorization`
+  over the program hash, hooks read `_authCaller()` from transient storage) —
+  method-level twins for ERC20s come from the hand-written AuthToken base.
+- forge integration lesson: remapping targets outside the project need
+  `allow_paths`; a `lib/` symlink poisons auto-remapping in downstream
+  consumers (autolift) — banned, documented in README.
+- Cell e2e uses the Store sig-registry 1271 path (no SLH-DSA sign in forge);
+  the raw-SLH-DSA path is exercised live by wallitify's extension e2e.
+- Remotes for utils are not yet pushed (owner's call, as with fakeable);
+  the old contract-api/batchcalls remotes keep serving pinned tags.
 
 ## Open questions
 
