@@ -1,249 +1,246 @@
-# Batchcalls — shared batch-call generator (Rust + Solidity)
+# Batchcalls — shared batch-call generator (Rust + JS + Solidity + guests)
 
-Status: DRAFT v1 (2026-10-30). Planning document; implementation has not started.
+Status: DRAFT v2 (2026-10-30). Supersedes v1: the standard-op registry is
+GONE — the generator derives the whole typed batch format from each
+consumer's method set. Planning document; implementation has not started.
 
 ## Problem
 
-Several contracts in this stack already interpret *typed* batch programs:
-
-- autolift's `ApplyCore.applyActions` walks an opcode stream (`0x0` mintSig,
-  `0x1/0x3` per-request ops with `transferFrom` / `compelledCall` sub-ops) —
-  hand-rolled, byte-packed, proven correct by 83 forge tests but not reusable.
-- autolift's batch journals (`ALB1`) bind many users' policy-attested actions
-  into one proof and one on-chain execution.
-- Multicall3 covers *generic* call-anything batching (contract-api contexts).
-  It stays. This project is the other thing: **typed, enumerated, VM-like
-  batch operations** — not arbitrary calldata — where every op is declared in
-  a schema and the interpreter is *generated*.
-
-Every consumer hand-rolls this today. The encoder (Rust guest/host) and the
-decoder/executor (Solidity) must agree byte-for-byte, and today that
-agreement is maintained by hand — exactly the failure mode codegen exists
-to kill.
+Contracts in this stack interpret typed batch programs (autolift's
+`ApplyCore.applyActions` opcode stream; its `ALB1` journals binding many
+attested actions under one proof). Every consumer hand-rolls an encoder
+(Rust guest/host side) and a decoder/executor (Solidity side), and their
+byte-level agreement is maintained by hand. Multicall3 covers generic
+call-anything batching and stays; this project is the typed, VM-like
+alternative whose entire reason to exist is **calldata minimality** —
+batching saves gas only if the batch encoding is smaller than the calls it
+replaces.
 
 ## Goal
 
-One source of truth — an **op schema** — from which we generate:
+Given a consumer's declared set of internal/external methods, generate:
 
-1. **Rust**: typed encoders/decoders (`no_std` core for zkVM guests, incl.
-   Steel; host-side journal assembly).
-2. **Solidity**: a decoder + dispatch executor library a consumer contract
-   inherits/overrides, performing *internal* batch operations
-   (`transferFrom` many, `approve` many, `transfer` many, native sends,
-   consumer-defined internal ops).
-3. **Batch-proof plumbing**: proof-system-flexible verification where **the
-   journal of a proof IS a batch program** — verify the proof, then execute
-   the journal as a batch. A batch may itself contain proof-verification
-   ops whose journals induce further batch operations (nested batches,
-   depth-capped).
+1. **The packed batch format** for that set (below), plus its
+   encoder/decoder.
+2. **A Solidity executor**: an inline decode-execute loop the consumer
+   contract inherits.
+3. **Rust client**: typed builder/encoder (guest-safe `no_std` core + host
+   helpers), plus the zkVM guest scaffolding that produces journals in this
+   format.
+4. **JS/TS client**: typed encoder for dApps (ethers-era, no viem
+   dependency).
+5. **Guard plumbing**: a whole batch may be authorized by ONE Steel-based
+   proof (the journal digest is proven once, per-op checks skipped), by
+   inline on-chain guards (generated per-op or per-batch checks), or both.
 
-Non-goals:
+Non-goals: generic call-anything batching (Multicall3), off-chain
+transaction contexts (contract-api), a shared/standard opcode registry
+(deleted in v2 — no cross-consumer opcodes exist at all).
 
-- Generic call-anything batching (Multicall3's job; it stays as-is).
-- Replacing contract-api's *off-chain* contexts (direct/Multicall3). Those
-  can later consume batchcalls encodings, but nothing here depends on that.
+## The generated format (headerless, minimal-calldata)
 
-## Design
-
-### 1. Canonical program format
+No magic, no version, no mode byte, no global op count — **headers are
+dropped entirely**. The generated contract knows its own schema; everything
+the decoder needs is either implicit in the schema or carried in the
+smallest possible field:
 
 ```
-program := MAGIC(4) ‖ version(u8) ‖ mode(u8) ‖ opCount(u16be) ‖ op*
-op      := opcode(u16be) ‖ operands        (operand layout fixed by schema)
+batch   := prefix? op* suffix?
+prefix  := one section per hoisted operand kind, in schema-declared order:
+           u8 count ‖ entry×count          (entries fixed-size per kind)
+op      := discriminant ‖ operands
+suffix  := steelCommit(96B)               (present iff the batch is
+                                           Steel-guarded — known from the
+                                           entrypoint, not a flag byte)
 ```
 
-- `MAGIC` = `"BCG1"` (autolift's `ALB1` journals migrate to this; the old
-  format stays readable by legacy ApplyCore until B-6 swaps it).
-- `mode` (bitflags): `0x01 ATOMIC` (any op failure reverts the whole batch —
-  the default, matching ApplyCore) · `0x02 CONTINUE` (per-op failure is
-  caught, emits `OpFailed(index, reason)`, execution proceeds).
-- Operands are **packed** (no ABI padding — like ApplyCore's stream), with
-  the layout fixed per opcode by the schema: `address`=20B, `uint256`=32B,
-  `bytes`=u32be length prefix + payload, `bytes32`=32B. Journals live in
-  calldata and proofs commit to their digest, so bytes are money.
-- `opCount` bounds the decode loop up front (DoS hygiene; decoder reverts
-  on trailing garbage).
+- **Smallest possible discriminants**: the discriminant width is derived
+  from the op count — u8 for ≤256 methods (the common case; u16 only beyond
+  that). Discriminants are **stable**: assigned as
+  `keccak256("Contract.method(type,type,...)")[0]` (first byte for u8
+  width), with deterministic collision resolution (next free value scanning
+  forward, wrapping) and an optional schema-side pin for overrides. Adding
+  a method never renumbers existing ones; the generator's `--check` mode
+  diffs the assignment and fails CI on drift.
+- **Inline operands**: packed directly after the discriminant, no ABI
+  padding: `address`=20B, `uint256`=32B, smaller ints at their exact width,
+  `bool`=1B, `bytesN`=NB, `bytes`/`string`/arrays = **u16be length prefix +
+  payload** (u16, not u32 — a single op's byte blob over 64 KiB is not a
+  case worth 2 extra bytes per op).
+- **Shared operands hoisted**: operands the schema marks `hoist` (e.g. the
+  token address in a transfer-many batch, the `from` in a transferFrom-many
+  batch) are collected into the prefix and referenced by index:
+  - fixed-size hoisted values (`address`, `uint256`, `bytes32`): prefix
+    section is `u8 count ‖ value×count`; an operand that would repeat is
+    encoded as a **u8 prefix index** on the wire (1 byte vs 20/32).
+  - the schema decides reference vs inline per operand
+    (`hoist = "always" | "never" | "auto"`); `auto` inlines the first
+    occurrence… no — v2 keeps it simple: `auto` = hoist always; dedup in
+    the encoder, index-reference on the wire. The decoder resolves indexes
+    against the prefix table in O(1) (calldata offset arithmetic, no
+    copies).
+- **Inline decode-execute loop**: the Solidity executor reads a
+  discriminant, decodes that op's operands (bounds-checked cursor walks,
+  revert on truncation), and dispatches straight to the handler — no
+  intermediate op AST in memory. This is ApplyCore's hand-rolled loop with
+  the byte math written and audited once, in the generator.
+- **Atomicity is an entrypoint property, not a header field**: the
+  generator emits `_runBatch(bytes)` (atomic: any revert reverts all) and,
+  if the schema opts in, `_runBatchContinue(bytes)` (per-op try/catch,
+  `OpFailed(index)` event, execution proceeds — the settlement-batch
+  pattern). Calldata carries neither.
 
-### 2. Opcode namespace
+Workstation of record for size: a 50-op `transferFrom`-many batch over one
+token is `prefix(1 + 20) + 50 × (1 + 1 + 20 + 32)` ≈ **2.7 KB** vs ~7.8 KB
+for ABI-encoded per-call arguments — the hoisted-prefix + u8-discriminant
+combination is where the gas is saved.
 
-u16 space, two ranges:
+## Guards
 
-- `0x0000–0x00FF` **standard ops** (reserved globally, stable forever):
-  - `0x0001 ERC20_TRANSFER {token, to, amount}`
-  - `0x0002 ERC20_TRANSFER_FROM {token, from, to, amount}`
-  - `0x0003 ERC20_APPROVE {token, spender, amount}`
-  - `0x0004 NATIVE_SEND {to, amount}`
-  - `0x0010 VERIFY_EXEC {verifier, imageId, journalBytes}` — verify a batch
-    proof, then execute its journal as a nested batch (see §4).
-  - `0x0011 EXPECT_STATE {kind, key, value}` — guard op (autolift's
-    pubkey/assertion checks generalize: revert unless the consumer's hook
-    confirms key→value; used for Steel-verified reads on-chain).
-- `0x0100–0xFFFF` **consumer ops**, defined in the consumer's own schema
-  file (per-consumer ids; no global registry — collisions are impossible
-  because each generated executor only accepts its own schema's ids).
-  Standard ops may be *redeclared* in a consumer schema to attach custom
-  hooks, but their ids and encodings never change.
+A batch is authorized in one of three composable ways, chosen per
+entrypoint (not per batch — no flag bytes):
 
-### 3. Schema format (single source of truth)
+1. **Single Steel-based proof**: the batch is a proof journal; the
+   entrypoint verifies ONE proof (adapter-narrow, below) over the journal
+   digest and validates the Steel commitment suffix, then runs the ops
+   without re-checking state the guest already checked. Use when the checks
+   are expensive or private.
+2. **Inline on-chain guards**: the schema attaches guard expressions to ops
+   or to the batch (e.g. `require(registry.isEvent(msg.sender))`,
+   `require(allowance[x][token] >= amount)`) — generated as Solidity
+   `require`s inside the dispatch loop / entrypoint prologue. Use when the
+   checks are cheap and public.
+3. **Both**: guest-proven facts for the expensive half, inline guards for
+   the cheap half (autolift's `steel || keccak256(...) == key` branch,
+   generalized: the generator emits the inline check guarded by
+   `if (!steelVerified)`).
 
-`batchops.toml` per consumer (the repo ships `standard.toml` for the
-reserved range):
+Proof-system flexibility stays narrow: `IBatchVerifier { verify(bytes
+proof, bytes32 imageId, bytes32 journalDigest) }` adapters (risc0/Groth16
+first, sha256 digest to match autolift; others are new adapters, never
+format changes). Policy/register binding (autolift's Merkle roots) remains
+a consumer-side guard, not format machinery.
+
+There is **no built-in VERIFY_EXEC nesting op**: a consumer that wants
+proof-guarded sub-batches declares a method whose handler verifies +
+re-enters `_runBatch`, and the depth discipline is theirs. (v1's reserved
+op died with the registry.)
+
+## Codegen architecture
+
+One Rust generator crate (`batchcalls-codegen`), schema input:
 
 ```toml
-version = 1
+[contract]
+name = "ApplyCore"
 
-[[op]]
-id = 0x0100
-name = "COMPELLED_CALL"
-operands = [{name="cell", type="address"}, {name="target", type="address"},
-            {name="data", type="bytes"}]
-handler = "hook"      # "builtin" (standard impl) | "hook" (virtual fn)
-solidity_return = "bytes"   # optional; hooks may return values for later ops
+[batch]
+guards = ["steelSuffix"]            # entrypoint-level machinery
+continue_mode = true                # also emit _runBatchContinue
+
+[[method]]
+name = "compelTransfer"
+discriminant = "auto"               # keccak-derived, stable; or pin a byte
+signature = "compelTransfer(bytes32,bytes32,(address,uint256)[])"
+operands = [
+  { name = "requestId", type = "bytes32" },
+  { name = "fundsHash", type = "bytes32" },
+  { name = "moves",     type = "(address,uint256)[]", hoist = "auto" },
+]
+handler = "hook"                    # virtual fn the consumer overrides
+guard = "reqIdKnown(requestId)"     # optional inline guard expression
 ```
 
-The generator (`batchcalls-codegen`, Rust CLI + lib) emits:
+Emitters (all four from the same schema, all with `--check` drift mode):
 
-- **Rust** (`batchcalls-core` consumer module): `pub enum Op { … }`,
-  `encode(&mut Vec<u8>)`, `Decoder` iterator over `&[u8]`, `#[cfg(test)]`
-  roundtrip. `no_std`, no allocation in the decoder (zero-copy slices).
-- **Solidity**: `abstract contract <Name>BatchExec` with a generated
-  `_runBatch(bytes calldata program)` dispatch loop: builtins execute inline
-  (as `address(this)`); `handler = "hook"` ops call a generated virtual
-  `_op<Name>(operands…) internal virtual returns (…)` the consumer
-  overrides. This is ApplyCore's if-chain, generated, with the byte math
-  written once in the generator and audited once.
+| Target | Output |
+|---|---|
+| Rust core | `no_std` encoder + cursor decoder (`&[u8]`, zero-copy) |
+| Rust guest | journal-builder scaffolding (Steel pending-check accumulation) |
+| JS/TS | typed `encodeBatch(ops: Op[]): Hex` (ethers v6 compatible, dep-free byte ops) |
+| Solidity | `abstract contract` with prefix decode, dispatch loop, builtin guards, virtual hooks |
 
-### 4. Batch proofs (proof-system flexible)
+## Differential testing (the point of the exercise)
 
-- Verification goes through a narrow adapter, so proof systems stay
-  pluggable:
-
-  ```solidity
-  interface IBatchVerifier {
-      function verify(bytes calldata proof, bytes32 imageId, bytes32 journalDigest) external view;
-  }
-  ```
-
-  Shipped adapters: risc0 (Groth16 via the verifier router, sha256 journal
-  digest, matching autolift today). Others (SP1, etc.) are new adapters,
-  not format changes. The digest function is a property of the adapter, not
-  the program format (risc0 = sha256).
-- `VERIFY_EXEC` semantics: `verifier.verify(proof, imageId, digest(journal))`
-  → then `_runBatch(journal)` with depth+1. **Depth cap 4**, global per
-  top-level call; exceeding it reverts. "Parallel" induction lives in the
-  *proof domain* (many proofs aggregated off-chain, their journals
-  concatenated into one execution batch — the `ALB1` pattern of many
-  (policyId, root) pairs under one proof generalizes to many journals);
-  on-chain execution is always sequential and deterministic.
-- Policy binding (autolift's Merkle-root registers) is a *consumer* concern:
-  it stays an autolift hook (`EXPECT_STATE`-style guard ops), not part of
-  the shared format.
-
-### 5. Steel support
-
-- Guests use `batchcalls-core` (no_std) to build the journal op-by-op, with
-  a Steel helper (`batchcalls-steel`) that defers on-chain reads into the
-  guest's pending-check accumulation (the statement-v2 pattern) and appends
-  the 96-byte Steel commitment as a program *suffix*: `[program ‖
-  steelCommit(96B)]`. The Solidity entrypoint strips + validates the
-  commitment (consumer-provided `checkSteelCommit` hook) before dispatch.
-- `EXPECT_STATE` ops let a Steel-verified guest assert facts the chain
-  trusts via the commitment instead of re-reading state on-chain (autolift
-  op `0x2`'s `steel ||` branch, generalized).
-
-### 6. Failure, reentrancy, and size budgets
-
-- ATOMIC/CONTINUE per §1. CONTINUE is for settlement-style batches
-  (autolift's idempotent-settle insight: a settled statement shouldn't fail
-  the batch).
-- The executor is nonReentrant-compatible: consumers that hold funds
-  compose it with their guard; builtins never hold callbacks across ops.
-- Budgets: generated Solidity interpreter ≤ 8 KiB for the standard ops
-  (ApplyCore's hand-rolled chain is ~1.2 KiB; generation must not bloat);
-  codegen asserts a program-size sanity bound (opCount ≤ 4096); Solidity
-  cursor walks are bounds-checked per operand read (revert on truncation).
-
-### 7. Differential testing (the point of the exercise)
-
-- Rust encoder emits **golden vectors** (JSON: program bytes + expected op
-  decode + expected effects under a mock world).
-- A forge test decodes the identical bytes with the generated Solidity and
-  asserts: decode equality, state deltas, event streams, revert-vs-continue
-  per mode. Byte-identity is tested, not assumed (the funds-data-v2 /
-  wallitify-e2e lesson).
-- `forge` invariant/fuzz over the executor with a handler-driven harness
-  (the markets Invariant.t.sol pattern).
+- The Rust encoder emits golden vectors (program bytes + decoded op trace +
+  expected effects). Forge tests run the identical bytes through the
+  generated Solidity and assert byte-identity + state deltas + event
+  streams. The JS encoder is tested against the same vectors in `node
+  --test`. Three implementations, one vector set, no assumed agreement.
+- Discriminant-stability test: a pinned method list must regenerate the
+  identical discriminant table forever.
+- Forge invariant/fuzz over the executor (markets' Invariant.t.sol
+  handler pattern).
 
 ## Repo layout (this repo: `batchcalls/`, own git repo, eth/.gitignore'd)
 
 ```
 batchcalls/
-  PLAN.md                     # this file
-  Cargo.toml                  # workspace
+  PLAN.md
+  Cargo.toml                       # workspace: core / codegen / steel / host
   crates/
-    batchcalls-core/          # no_std: format, standard ops, encode/decode
-    batchcalls-codegen/       # schema.toml → Rust + Solidity (CLI + lib)
-    batchcalls-steel/         # guest helpers: journal build, pending checks
-    batchcalls-host/          # host journal assembly, multi-proof merge
+    batchcalls-core/               # no_std format kernel used by guests
+    batchcalls-codegen/            # schema → all four targets (CLI + lib)
+    batchcalls-steel/              # guest journal helpers + commit suffix
+    batchcalls-host/               # host assembly, proof-request building
+  js/                              # generated-client runtime + vector tests
   solidity/
-    foundry.toml  src/  test/  standard.toml
-    src/batchcalls/…          # checked-in generated output (drift-tested)
-  vectors/                    # golden vectors shared by Rust and forge tests
+    foundry.toml  src/  test/      # reference consumer + generated output
+  vectors/                         # shared golden vectors
 ```
 
-Consumers either (a) depend on the crates + copy generated Solidity into
-their repo with a `--check` drift test (the contract-api gen-dispatch
-pattern), or (b) add this repo as a submodule and regenerate at build time.
-autolift takes (a); markets can take (b) via its existing submodule habit.
+Consumers copy generated Solidity into their repo with a drift test
+(contract-api's gen-dispatch pattern) or submodule-regenerate (markets'
+habit). Autolift takes the former.
 
 ## Milestones
 
-- [ ] **B-0** Repo scaffold: workspace, forge submodules (OZ + forge-std),
-  eth/.gitignore, CI-shaped local gates (`cargo test`, `forge test`).
-- [ ] **B-1** `batchcalls-core`: format, standard ops, encoder/decoder,
-  roundtrip + malformed-input tests. Includes the mode byte semantics.
-- [ ] **B-2** `batchcalls-codegen`: schema parser, Rust emitter, Solidity
-  emitter (dispatch + cursor + builtins + hook stubs). Generated output
-  compiles under both toolchains; `--check` drift mode.
-- [ ] **B-3** Solidity executor base + standard-op builtins + forge tests
-  against B-1 golden vectors (byte-identity gate).
-- [ ] **B-4** Proof plumbing: `IBatchVerifier`, risc0 adapter, VERIFY_EXEC
-  nested execution with depth cap + digest rules; multi-journal merge in
-  `batchcalls-host`.
-- [ ] **B-5** `batchcalls-steel`: guest journal builder + pending-check
-  accumulation + commitment suffix; `EXPECT_STATE` wiring.
-- [ ] **B-6** Adopter migration: autolift `ApplyCore.applyActions` swapped to
-  the generated executor behind a flag (legacy ALB1 reader stays until the
-  cutover is proven; 83-test suite must stay green); markets batch
-  deposit/redeem as the second consumer.
-- [ ] **B-7** Fuzz + invariant suite, gas report vs ApplyCore's hand-rolled
-  chain (must be ≤ +15%), README + schema-authoring docs.
+- [ ] **B-0** Repo scaffold: cargo workspace, forge submodules, JS test
+  harness, gates.
+- [ ] **B-1** `batchcalls-core`: headerless format kernel — discriminant
+  derivation + collision resolution, packed operand encode/decode, prefix
+  hoisting, cursor decoder. Malformed-input and truncation tests.
+- [ ] **B-2** `batchcalls-codegen`: schema parser + all four emitters +
+  `--check`. Generated Rust compiles under `no_std`; generated Solidity
+  compiles under via_ir.
+- [ ] **B-3** Reference consumer (`solidity/`): a transfer/transferFrom/
+  approve-many contract on the generated executor; golden-vector
+  differential gate (Rust + JS + Solidity over one vector set).
+- [ ] **B-4** Guard plumbing: IBatchVerifier adapter (risc0), Steel
+  commitment suffix handling, inline guard codegen, `steelVerified`
+  skip-path.
+- [ ] **B-5** `batchcalls-steel` guest builder + host assembly; journal =
+  batch format end-to-end in a risc0 guest test.
+- [ ] **B-6** Autolift migration: ApplyCore's hand-rolled loop swapped for
+  the generated executor behind a flag; legacy ALB1 reader stays until the
+  83-test suite is green on the swap; markets batch deposit/redeem as
+  consumer #2.
+- [ ] **B-7** Fuzz + invariants, gas report vs ApplyCore's hand-rolled loop
+  (target: ≤ hand-rolled, since the header is gone and discriminants
+  shrank), README + schema docs.
 
 ## Open questions
 
-1. **Opcode stability vs evolution**: standard ids are frozen, but new
-   standard ops need a home — reserve `0x0080–0x00FF` as "provisional
-   standard" that consumers can pin before promotion? (Lean: yes.)
-2. **Hook return values**: ApplyCore's compelledCall feeds a result-hash
-   check. Do hooks get to push values onto a small per-program stack for
-   later ops (tiny VM), or is result-hashing a consumer op? (Lean: keep the
-   format stackless; autolift's check becomes a consumer op pair. Revisit
-   if a second consumer needs value flow.)
-3. **CONTINUE-mode failure surface**: events only, or also a return blob of
-   failed indices? (Lean: events; return data is for the top-level caller
-   and batches are usually called by EOAs/routers that want the receipt.)
-4. **Where the generated Solidity *lives* for markets**: submodule +
-   build-time regen (its habit) vs copied + drift test (contract-api's
-   habit). Decide at B-6.
-5. **Should `VERIFY_EXEC` allow `imageId = 0` to mean "skip verification,
-   just execute"** (trusted-self composition) or must that be a separate
-   op? (Lean: separate op if ever needed; keep VERIFY_EXEC pure.)
+1. **Discriminant width beyond 256 methods**: u16, or fail and tell the
+   consumer to split the contract? (Lean: u16 with a generator warning over
+   128 ops — a contract with 256 batchable methods has other problems.)
+2. **Hoisted prefix index overflow**: >255 distinct values for one hoisted
+   operand in one batch → u8 index overflows. (Lean: encoder errors; a
+   batch needing 256 distinct token addresses should be several batches.)
+3. **Guard expression language**: free-form Solidity snippets in the schema
+   (powerful, unauditable) vs a tiny predicate DSL (auditable, limited)?
+   (Lean: snippets for ops, DSL later if a second consumer needs sharing.)
+4. **JS client packaging**: standalone `@gkgo/batchcalls` runtime vs
+   emit-everything-into-the-consumer (no runtime dep at all)? (Lean: fully
+   generated, zero-runtime — the encoder is small enough to vendor.)
+5. **CONTINUE-mode failure surface**: events only (lean) vs an on-chain
+   return blob.
 
 ## Coordination notes
 
-- Independent of the worker's gkqa tracks; no shared files. If contract-api
-  later wants off-chain batch *encodings* for its contexts, that's a thin
-  TS port of `batchcalls-core`'s encoder — relay before starting it.
+- Independent of the worker's gkqa tracks; no shared files.
+- If contract-api later wants these encodings for its off-chain contexts,
+  the JS client IS that — relay before starting so the generator's TS
+  emitter grows the right export shape.
 - Autolift migration (B-6) must not touch the live ALB1 path until the
-  generated executor is golden-vector green against the existing 83-test
-  suite.
+  generated executor is golden-vector green against the existing suite.
