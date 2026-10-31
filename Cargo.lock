@@ -41,6 +41,7 @@ name = "batchcalls-steel"
 version = "0.1.0"
 dependencies = [
  "batchcalls-core",
+ "reference-batch",
 ]
 
 [[package]]

@@ -6,3 +6,6 @@ description = "guest-side journal builder over batchcalls-core with pending-chec
 
 [dependencies]
 batchcalls-core = { path = "../batchcalls-core", default-features = false }
+
+[dev-dependencies]
+reference-batch = { path = "../reference-batch" }
