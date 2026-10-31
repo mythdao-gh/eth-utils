@@ -105,7 +105,10 @@ export function registryLookup(selector: string): { method: string } | undefined
 /* ------------------------------------------------------------------ */
 
 export function canonicalJson(value: unknown): string {
-  if (typeof value === "bigint") return JSON.stringify(value.toString());
+  // integers ≤ 2^53-1 render as bare JSON numbers (host-language-independent);
+  // larger integers MUST arrive as strings over JSON anyway
+  if (typeof value === "bigint")
+    return value <= BigInt(Number.MAX_SAFE_INTEGER) ? JSON.stringify(Number(value)) : JSON.stringify(value.toString());
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   const o = value as Record<string, unknown>;

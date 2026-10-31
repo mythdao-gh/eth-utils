@@ -156,7 +156,7 @@ The inverse: GKE1-I → the executable program.
   moves to F-7 — the router has no flow request kind yet; the component
   and formatter are ready for it.
 - [x] **F-3** TS inflator + interface registry + golden vectors.
-- [ ] **F-4** Rust inflator (`crates/flow-inflate` in batchcalls) +
+- [x] **F-4** Rust inflator (`crates/flow-inflate` in batchcalls) +
   byte-identity differential vs TS.
 - [ ] **F-5** Solidity deflator (re-encode + selector re-derivation +
   execute) + forge differential suite (deflate(inflate(x)) ≡ x effects).

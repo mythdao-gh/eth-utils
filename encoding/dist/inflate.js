@@ -49,8 +49,10 @@ export function registryLookup(selector) {
 /* Canonical identity (same canonicalization as the wallitify display) */
 /* ------------------------------------------------------------------ */
 export function canonicalJson(value) {
+    // integers ≤ 2^53-1 render as bare JSON numbers (host-language-independent);
+    // larger integers MUST arrive as strings over JSON anyway
     if (typeof value === "bigint")
-        return JSON.stringify(value.toString());
+        return value <= BigInt(Number.MAX_SAFE_INTEGER) ? JSON.stringify(Number(value)) : JSON.stringify(value.toString());
     if (value === null || typeof value !== "object")
         return JSON.stringify(value);
     if (Array.isArray(value))
