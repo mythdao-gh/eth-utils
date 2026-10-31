@@ -1,0 +1,21 @@
+# Guarded fixture: Steel-suffix + proof-guarded batches (B-4).
+[contract]
+name = "GuardedVault"
+
+[batch]
+guards = ["steelSuffix", "proofVerify"]
+
+[[method]]
+name = "release"
+handler = "hook"
+guard = "unlocked"
+guard_steel_skippable = true
+operands = [
+  { name = "to", type = "address" },
+  { name = "amount", type = "uint256" },
+]
+
+[[method]]
+name = "touch"
+handler = "hook"
+operands = []

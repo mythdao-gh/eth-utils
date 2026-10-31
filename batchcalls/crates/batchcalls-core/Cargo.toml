@@ -1,0 +1,12 @@
+[package]
+name = "batchcalls-core"
+version = "0.1.0"
+edition = "2021"
+description = "no_std kernel for generated batch-call formats: discriminants, packed cursor, prefix hoisting"
+
+[dependencies]
+sha3 = { workspace = true, default-features = false }
+
+[features]
+default = ["std"]
+std = []

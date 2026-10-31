@@ -1,0 +1,10 @@
+[package]
+name = "reference-guarded"
+version = "0.1.0"
+edition = "2021"
+description = "Guarded fixture consumer: generated module + vector emitter"
+
+[dependencies]
+batchcalls-core = { path = "../batchcalls-core" }
+batchcalls-host = { path = "../batchcalls-host" }
+hex = { workspace = true }

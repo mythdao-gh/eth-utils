@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/reference-batch",
+    "crates/reference-guarded",
+    "crates/batchcalls-core",
+    "crates/batchcalls-codegen",
+    "crates/batchcalls-steel",
+    "crates/batchcalls-host",
+]
+
+[workspace.dependencies]
+sha3 = "0.12"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+anyhow = "1"
+hex = "0.4"
+
+[profile.release]
+lto = true

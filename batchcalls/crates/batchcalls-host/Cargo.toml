@@ -1,0 +1,11 @@
+[package]
+name = "batchcalls-host"
+version = "0.1.0"
+edition = "2021"
+description = "host-side journal assembly and golden-vector emission"
+
+[dependencies]
+batchcalls-core = { path = "../batchcalls-core" }
+serde = { workspace = true, features = ["derive"] }
+hex = { workspace = true }
+sha2 = "0.11"

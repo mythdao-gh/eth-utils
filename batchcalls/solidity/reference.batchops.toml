@@ -1,0 +1,44 @@
+# Reference consumer: token batch router (transfer/transferFrom/approve-many).
+[contract]
+name = "TokenBatchRouter"
+
+[batch]
+continue_mode = true
+
+[[method]]
+name = "transferMany"
+handler = "hook"
+guard = "amount > 0"
+operands = [
+  { name = "token", type = "address", hoist = "always" },
+  { name = "to", type = "address" },
+  { name = "amount", type = "uint256" },
+]
+
+[[method]]
+name = "transferFromMany"
+handler = "hook"
+operands = [
+  { name = "token", type = "address", hoist = "always" },
+  { name = "from", type = "address", hoist = "always" },
+  { name = "to", type = "address" },
+  { name = "amount", type = "uint256" },
+]
+
+[[method]]
+name = "approveMany"
+handler = "hook"
+operands = [
+  { name = "token", type = "address", hoist = "always" },
+  { name = "spender", type = "address" },
+  { name = "amount", type = "uint256" },
+]
+
+[[method]]
+name = "note"
+handler = "hook"
+operands = [
+  { name = "tag", type = "bytes32" },
+  { name = "data", type = "bytes" },
+  { name = "flag", type = "bool" },
+]
