@@ -7,3 +7,9 @@
 [submodule "batchcalls/solidity/lib/forge-std"]
 	path = batchcalls/solidity/lib/forge-std
 	url = ../fakeable/lib/forge-std
+[submodule "flow/lib/forge-std"]
+	path = flow/lib/forge-std
+	url = ../fakeable/lib/forge-std
+[submodule "flow/lib/openzeppelin-contracts"]
+	path = flow/lib/openzeppelin-contracts
+	url = ../fakeable/lib/openzeppelin-contracts

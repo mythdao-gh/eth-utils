@@ -158,7 +158,7 @@ The inverse: GKE1-I → the executable program.
 - [x] **F-3** TS inflator + interface registry + golden vectors.
 - [x] **F-4** Rust inflator (`crates/flow-inflate` in batchcalls) +
   byte-identity differential vs TS.
-- [ ] **F-5** Solidity deflator (re-encode + selector re-derivation +
+- [x] **F-5** Solidity deflator (re-encode + selector re-derivation +
   execute) + forge differential suite (deflate(inflate(x)) ≡ x effects).
 - [ ] **F-6** Steel deflator wiring (guest reconstructs calls; journal →
   `_runBatchProven`), reusing autolift's harness.
