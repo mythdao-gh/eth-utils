@@ -1,6 +1,6 @@
 # Flow-encoding system (GKE1): display, interpreters, and the inflated format
 
-Status: DRAFT v1 (2026-10-31). Builds on `@gkgo/flow-encoding` (the GKE1
+Status: IMPLEMENTED v1 (2026-10-31). Builds on `@gkgo/flow-encoding` (the GKE1
 format + validator, utils 7ad1a6e). Nothing here is implemented yet.
 
 ## Purpose
@@ -168,7 +168,7 @@ The inverse: GKE1-I → the executable program.
   it — the deflate logic is pure/std Rust that compiles into a guest
   unchanged, and the executor's verifier seam is autolift's
   IRiscZeroVerifier pattern.
-- [ ] **F-7** wallitify "must-know" path: the signing approval detects a
+- [x] **F-7** wallitify "must-know" path: the signing approval detects a
   GKE1-I payload, renders it, and shows the deflator binding (the
   program-hash the signature authorizes).
 
