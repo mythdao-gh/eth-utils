@@ -1,0 +1,15 @@
+{
+  "name": "@gkgo/flow-encoding",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "GKE1 flow encoding: recursive JSON-tagged ABI/712/bytes encoding with anti-phishing placeholders",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0"
+  }
+}
