@@ -151,8 +151,10 @@ The inverse: GKE1-I → the executable program.
 - [x] **F-1** contract-api interpreter (`src/core/flow.ts`): substitution +
   execution over contexts; placeholder-resolution errors; `<sig:N>`
   ordering. Unit tests incl. ordering and failure modes.
-- [ ] **F-2** wallitify FlowDisplay component (template + instance modes,
-  canonical hash line), unit tests + approval-page integration.
+- [x] **F-2** wallitify FlowDisplay component (template + instance modes,
+  canonical hash line), unit tests. DEVIATION: approval-page integration
+  moves to F-7 — the router has no flow request kind yet; the component
+  and formatter are ready for it.
 - [ ] **F-3** TS inflator + interface registry + golden vectors.
 - [ ] **F-4** Rust inflator (`crates/flow-inflate` in batchcalls) +
   byte-identity differential vs TS.
