@@ -8,10 +8,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./src/*": "./src/*"
+    "./src/*": "./src/*",
+    "./inflate": {
+      "types": "./dist/inflate.d.ts",
+      "default": "./dist/inflate.js"
+    }
   },
   "scripts": {
-    "test": "node --test tests/",
+    "test": "tsc -p tsconfig.json && node --test tests/",
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
