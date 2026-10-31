@@ -7,9 +7,14 @@ import {TokenBatchRouterBatchExec} from "./TokenBatchRouterBatchExec.sol";
 /// Reference consumer: executes token batch programs as itself. The router
 /// must hold balances (transfer) or allowances (transferFrom).
 contract TokenBatchRouter is TokenBatchRouterBatchExec {
+    address public lastCaller;
     bytes32 public lastTag;
     bytes public lastData;
     bool public lastFlag;
+
+    constructor() {
+        _initAuthDomain("TokenBatchRouter");
+    }
 
     function run(bytes calldata program) external {
         _runBatch(program);
@@ -36,6 +41,7 @@ contract TokenBatchRouter is TokenBatchRouterBatchExec {
     }
 
     function _opNote(bytes32 tag, bytes calldata data, bool flag) internal override {
+        lastCaller = _authCaller();
         lastTag = tag;
         lastData = data;
         lastFlag = flag;

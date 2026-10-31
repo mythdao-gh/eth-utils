@@ -49,7 +49,13 @@ pub fn emit(model: &Model) -> String {
         writeln!(s, "    function verify(bytes calldata proof, bytes32 imageId, bytes32 journalDigest) external view;").unwrap();
         writeln!(s, "}}\n").unwrap();
     }
-    writeln!(s, "abstract contract {}BatchExec {{", model.contract).unwrap();
+    if model.auth_batch {
+        writeln!(s, "import {{AuthCore}} from \"{}\";", model.auth_import).unwrap();
+        writeln!(s).unwrap();
+        writeln!(s, "abstract contract {}BatchExec is AuthCore {{", model.contract).unwrap();
+    } else {
+        writeln!(s, "abstract contract {}BatchExec {{", model.contract).unwrap();
+    }
 
     if model.continue_mode {
         writeln!(s, "    /// CONTINUE mode: per-op failure is caught and emitted, execution").unwrap();
@@ -62,6 +68,56 @@ pub fn emit(model: &Model) -> String {
         writeln!(s, "    uint8 public constant DISC_{} = 0x{:02x}; // {}", m.name.to_uppercase(), m.discriminant, m.canonical_sig).unwrap();
     }
     writeln!(s).unwrap();
+
+    if model.auth_batch {
+        writeln!(s, "    /// keccak256 of the RunBatchWithAuthorization type string (EIP-712).").unwrap();
+        writeln!(s, "    bytes32 public constant RUNBATCH_AUTH_TYPEHASH =").unwrap();
+        writeln!(s, "        keccak256(\"RunBatchWithAuthorization(address authorizer,bytes32 programHash,uint256 validAfter,uint256 validBefore,bytes32 nonce)\");").unwrap();
+        writeln!(s).unwrap();
+        writeln!(s, "    /// The authorized twin of `run`/`_runBatch`: one EIP-712 signature over").unwrap();
+        writeln!(s, "    /// the program hash authorizes the whole batch. Hooks that want the").unwrap();
+        writeln!(s, "    /// caller must use `_authCaller()`, NOT msg.sender (which is the").unwrap();
+        writeln!(s, "    /// relayer on this path). The authorizer rides TRANSIENT storage, so").unwrap();
+        writeln!(s, "    /// upgradeable storage layouts are untouched.").unwrap();
+        writeln!(s, "    function runBatchWithAuthorization(").unwrap();
+        writeln!(s, "        address authorizer,").unwrap();
+        writeln!(s, "        bytes calldata program,").unwrap();
+        writeln!(s, "        uint256 validAfter,").unwrap();
+        writeln!(s, "        uint256 validBefore,").unwrap();
+        writeln!(s, "        bytes32 nonce,").unwrap();
+        writeln!(s, "        bytes calldata sig").unwrap();
+        writeln!(s, "    ) external {{").unwrap();
+        writeln!(s, "        _authorize(").unwrap();
+        writeln!(s, "            authorizer,").unwrap();
+        writeln!(s, "            keccak256(abi.encode(RUNBATCH_AUTH_TYPEHASH, authorizer, keccak256(program), validAfter, validBefore, nonce)),").unwrap();
+        writeln!(s, "            validAfter,").unwrap();
+        writeln!(s, "            validBefore,").unwrap();
+        writeln!(s, "            nonce,").unwrap();
+        writeln!(s, "            sig").unwrap();
+        writeln!(s, "        );").unwrap();
+        writeln!(s, "        assembly {{ tstore(0xbc, authorizer) }}").unwrap();
+        writeln!(s, "        _execBatch(program, false);").unwrap();
+        writeln!(s, "        assembly {{ tstore(0xbc, 0) }}").unwrap();
+        writeln!(s, "    }}").unwrap();
+        writeln!(s).unwrap();
+        writeln!(s, "    /// The effective caller: the authorizer on the authorized path,").unwrap();
+        writeln!(s, "    /// msg.sender otherwise. Hooks must use this for caller-sensitive logic.").unwrap();
+        writeln!(s, "    function _authCaller() internal view returns (address a) {{").unwrap();
+        writeln!(s, "        assembly {{ a := tload(0xbc) }}").unwrap();
+        writeln!(s, "        if (a == address(0)) return msg.sender;").unwrap();
+        writeln!(s, "    }}").unwrap();
+        writeln!(s).unwrap();
+        writeln!(s, "    /// Off-chain/test helper: the EIP-712 envelope digest for an").unwrap();
+        writeln!(s, "    /// authorization over `program`.").unwrap();
+        writeln!(s, "    function runBatchAuthDigest(address authorizer, bytes calldata program, uint256 validAfter, uint256 validBefore, bytes32 nonce)").unwrap();
+        writeln!(s, "        external").unwrap();
+        writeln!(s, "        view").unwrap();
+        writeln!(s, "        returns (bytes32)").unwrap();
+        writeln!(s, "    {{").unwrap();
+        writeln!(s, "        return _authDigest(keccak256(abi.encode(RUNBATCH_AUTH_TYPEHASH, authorizer, keccak256(program), validAfter, validBefore, nonce)));").unwrap();
+        writeln!(s, "    }}").unwrap();
+        writeln!(s).unwrap();
+    }
 
     // Entrypoints.
     writeln!(s, "    /// Unguarded entrypoint: every inline guard executes.").unwrap();

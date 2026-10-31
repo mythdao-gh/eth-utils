@@ -5,6 +5,9 @@ name = "TokenBatchRouter"
 [batch]
 continue_mode = true
 
+[auth]
+batch = true
+
 [[method]]
 name = "transferMany"
 handler = "hook"

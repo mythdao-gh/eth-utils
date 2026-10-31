@@ -8,6 +8,8 @@ pub struct Schema {
     pub contract: Contract,
     #[serde(default)]
     pub batch: BatchOpts,
+    #[serde(default)]
+    pub auth: AuthOpts,
     #[serde(rename = "method")]
     pub methods: Vec<Method>,
 }
@@ -15,6 +17,22 @@ pub struct Schema {
 #[derive(Debug, Deserialize)]
 pub struct Contract {
     pub name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct AuthOpts {
+    /// Emit `runBatchWithAuthorization` (the authorized twin of the batch
+    /// entrypoint) over AuthCore.
+    #[serde(default)]
+    pub batch: bool,
+    /// Import path for AuthCore (remapping or relative), e.g.
+    /// "@gkgo-auth/AuthCore.sol".
+    #[serde(default = "default_auth_import")]
+    pub auth_import: String,
+}
+
+fn default_auth_import() -> String {
+    "@gkgo-auth/AuthCore.sol".to_string()
 }
 
 #[derive(Debug, Default, Deserialize)]

@@ -112,6 +112,8 @@ pub struct Model {
     pub continue_mode: bool,
     pub steel_suffix: bool,
     pub proof_verify: bool,
+    pub auth_batch: bool,
+    pub auth_import: String,
     pub methods: Vec<MethodModel>,
     pub prefixes: Vec<PrefixModel>,
 }
@@ -201,6 +203,8 @@ pub fn build_model(schema: &Schema) -> Result<Model> {
         continue_mode: schema.batch.continue_mode,
         steel_suffix: schema.batch.guards.iter().any(|g| g == "steelSuffix"),
         proof_verify: schema.batch.guards.iter().any(|g| g == "proofVerify"),
+        auth_batch: schema.auth.batch,
+        auth_import: schema.auth.auth_import.clone(),
         methods,
         prefixes,
     })

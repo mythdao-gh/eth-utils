@@ -79,6 +79,30 @@ contract ReferenceTest is Test {
         assertEq(token.balanceOf(BOB), 2_000 + 7);
     }
 
+    /// U-3: the authorized twin — one EIP-712 signature over the program
+    /// hash authorizes a relayer to run the batch; hooks see the authorizer
+    /// via _authCaller(), not msg.sender.
+    function test_run_batch_with_authorization() public {
+        bytes memory p = program();
+        uint256 authorizerKey = 0xA11CE;
+        address authorizer = vm.addr(authorizerKey);
+        address relayer = makeAddr("relayer");
+        bytes32 nonce = bytes32(uint256(0xdead));
+        bytes32 digest = router.runBatchAuthDigest(authorizer, p, 0, type(uint256).max, nonce);
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(authorizerKey, digest);
+        bytes memory sig = abi.encodePacked(r, s_, v);
+
+        vm.prank(relayer);
+        router.runBatchWithAuthorization(authorizer, p, 0, type(uint256).max, nonce, sig);
+        assertEq(token.balanceOf(BOB), 2_000 + 7, "effects applied");
+        assertEq(router.lastCaller(), authorizer, "hooks see the authorizer");
+        assertEq(router.authorizationState(authorizer, nonce), 1);
+
+        // Replay reverts.
+        vm.expectRevert("auth: used or canceled");
+        router.runBatchWithAuthorization(authorizer, p, 0, type(uint256).max, nonce, sig);
+    }
+
     function slice(bytes memory b, uint256 off, uint256 len) internal pure returns (bytes memory) {
         bytes memory out = new bytes(len);
         for (uint256 i; i < len; i++) out[i] = b[off + i];
