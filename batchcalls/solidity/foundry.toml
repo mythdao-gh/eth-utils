@@ -1,5 +1,6 @@
 [profile.default]
-remappings = ["@gkgo-auth/=lib/gkgo-auth/", "forge-std/=lib/forge-std/src/", "openzeppelin-contracts/=lib/openzeppelin-contracts/"]
+allow_paths = ["../../auth/src", "../../auth/lib"]
+remappings = ["@gkgo-auth/=../../auth/src/", "forge-std/=lib/forge-std/src/", "openzeppelin-contracts/=../../auth/lib/openzeppelin-contracts/"]
 src = "src"
 out = "out"
 libs = ["lib"]
