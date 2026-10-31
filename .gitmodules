@@ -1,0 +1,6 @@
+[submodule "auth/lib/forge-std"]
+	path = auth/lib/forge-std
+	url = ../fakeable/lib/forge-std
+[submodule "auth/lib/openzeppelin-contracts"]
+	path = auth/lib/openzeppelin-contracts
+	url = ../fakeable/lib/openzeppelin-contracts
