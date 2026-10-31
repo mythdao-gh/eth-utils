@@ -1,0 +1,8 @@
+{
+  "name": "@gkgo/batchcalls-js-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

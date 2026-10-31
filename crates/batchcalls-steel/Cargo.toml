@@ -1,0 +1,8 @@
+[package]
+name = "batchcalls-steel"
+version = "0.1.0"
+edition = "2021"
+description = "guest-side journal builder over batchcalls-core with pending-check accumulation"
+
+[dependencies]
+batchcalls-core = { path = "../batchcalls-core", default-features = false }
