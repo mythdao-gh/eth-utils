@@ -135,3 +135,78 @@ export function validateFlowExpr(expr: FlowExpr, path = "$"): void {
   }
   throw new Error(`${path}: unknown node shape (keys: ${Object.keys(expr).join(", ")})`);
 }
+
+/* ------------------------------------------------------------------ */
+/* Flow level: an ordered list of steps (the unit a wallet reviews).   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One executable step. `send` transfers native value; `call` invokes a
+ * contract; `sign` produces a signature other steps consume via <sig:N>.
+ */
+export type FlowStep =
+  | { kind: "send"; to: FlowExpr; value: FlowExpr }
+  | { kind: "call"; to: FlowExpr; data: FlowExpr; value?: FlowExpr }
+  | { kind: "sign"; data: FlowExpr };
+
+export type Flow = FlowStep[];
+
+/** Validate every step's expressions (anti-phishing gate, flow level). */
+export function validateFlow(flow: Flow): void {
+  if (!Array.isArray(flow) || flow.length === 0) {
+    throw new Error("flow must be a non-empty array of steps");
+  }
+  flow.forEach((step, i) => {
+    const p = `steps[${i}]`;
+    if (typeof step !== "object" || step === null) throw new Error(`${p}: not an object`);
+    switch (step.kind) {
+      case "send":
+        validateFlowExpr(step.to, `${p}.to`);
+        validateFlowExpr(step.value, `${p}.value`);
+        break;
+      case "call":
+        validateFlowExpr(step.to, `${p}.to`);
+        validateFlowExpr(step.data, `${p}.data`);
+        if (step.value !== undefined) validateFlowExpr(step.value, `${p}.value`);
+        break;
+      case "sign":
+        validateFlowExpr(step.data, `${p}.data`);
+        break;
+      default:
+        throw new Error(`${p}: unknown step kind ${String((step as { kind: unknown }).kind)}`);
+    }
+  });
+}
+
+/**
+ * Signature-reference integrity: every <sig:N> in step i must reference an
+ * EARLIER sign step (N < i, flow[N].kind === "sign"). Forward references
+ * and cycles are impossible under this rule; a reference to a non-sign
+ * step would silently bind a tx hash where a signature is expected.
+ */
+export function validateSigRefs(flow: Flow): void {
+  const check = (expr: FlowExpr, i: number, path: string): void => {
+    if (typeof expr === "string") {
+      if (isPlaceholder(expr)) {
+        const ph = parsePlaceholder(expr);
+        if (ph.kind === "sig") {
+          if (ph.step >= i) throw new Error(`${path}: <sig:${ph.step}> must reference an earlier step`);
+          if (flow[ph.step]!.kind !== "sign")
+            throw new Error(`${path}: <sig:${ph.step}> references a non-sign step`);
+        }
+      }
+      return;
+    }
+    if (typeof expr !== "object" || expr === null) return;
+    if ("$concat" in expr) expr.$concat.forEach((e, j) => check(e, i, `${path}.$concat[${j}]`));
+    else if ("$abi" in expr) expr.args.forEach((e, j) => check(e, i, `${path}.$abi.args[${j}]`));
+    else if ("$712" in expr)
+      for (const [k, v] of Object.entries(expr.$712.message)) check(v, i, `${path}.$712.message.${k}`);
+  };
+  flow.forEach((step, i) => {
+    const p = `steps[${i}]`;
+    if (step.kind === "send") { check(step.to, i, p); check(step.value, i, p); }
+    else if (step.kind === "call") { check(step.to, i, p); check(step.data, i, p); if (step.value !== undefined) check(step.value, i, p); }
+    else check(step.data, i, p);
+  });
+}

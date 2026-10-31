@@ -52,7 +52,8 @@
     "@railgun-community/waku-broadcaster-client-web": "^10.0.1",
     "ethers": "^6.17.0",
     "level-js": "*",
-    "localforage": "*"
+    "localforage": "*",
+    "@gkgo/flow-encoding": "file:../encoding"
   },
   "devDependencies": {
     "@railgun-community/wallet": "^11.2.0",

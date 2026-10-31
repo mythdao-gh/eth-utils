@@ -4,12 +4,21 @@
   "type": "module",
   "description": "GKE1 flow encoding: recursive JSON-tagged ABI/712/bytes encoding with anti-phishing placeholders",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./src/*": "./src/*"
   },
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "ethers": "^6.17.0"
-  }
+  },
+  "files": [
+    "dist",
+    "src"
+  ]
 }

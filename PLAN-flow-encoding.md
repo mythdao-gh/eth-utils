@@ -148,7 +148,7 @@ The inverse: GKE1-I → the executable program.
 
 ## Milestones
 
-- [ ] **F-1** contract-api interpreter (`src/core/flow.ts`): substitution +
+- [x] **F-1** contract-api interpreter (`src/core/flow.ts`): substitution +
   execution over contexts; placeholder-resolution errors; `<sig:N>`
   ordering. Unit tests incl. ordering and failure modes.
 - [ ] **F-2** wallitify FlowDisplay component (template + instance modes,
