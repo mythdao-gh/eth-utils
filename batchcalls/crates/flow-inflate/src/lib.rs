@@ -441,3 +441,194 @@ mod unit {
         assert_eq!(selector_of("transfer(address,uint256)"), "0xa9059cbb");
     }
 }
+
+/* ------------------------------ deflate ------------------------------ */
+// Guest-side deflator: reconstruct the executable calls from inflated
+// steps. Pure computation — runs natively, or inside a risc0/Steel guest
+// where the journaled calls are proof-bound to the reviewed document.
+
+/// One deflated executable step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeflatedCall {
+    pub to: String,
+    pub data: Vec<u8>,
+    pub value: String, // decimal wei
+}
+
+fn parse_hex(s: &str) -> Result<Vec<u8>, String> {
+    let h = s.strip_prefix("0x").unwrap_or(s);
+    if h.len() % 2 != 0 {
+        return Err(format!("odd hex: {s}"));
+    }
+    (0..h.len() / 2)
+        .map(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).map_err(|_| "bad hex".to_string()))
+        .collect()
+}
+
+fn parse_uint_dec(s: &str) -> Result<Vec<u8>, String> {
+    // decimal string -> 32-byte big-endian word
+    if s.starts_with('<') {
+        return Err(format!("PlaceholderNotBindable: {s}"));
+    }
+    let mut word = [0u8; 32];
+    for c in s.bytes() {
+        if !c.is_ascii_digit() {
+            return Err(format!("bad decimal: {s}"));
+        }
+        let d = c - b'0';
+        let mut carry = d as u16;
+        for i in (0..32).rev() {
+            let cur = (word[i] as u16) * 10 + carry;
+            word[i] = (cur & 0xff) as u8;
+            carry = cur >> 8;
+        }
+        if carry != 0 {
+            return Err(format!("uint256 overflow: {s}"));
+        }
+    }
+    Ok(word.to_vec())
+}
+
+fn encode_static(ty: &str, val: &Value, me: &str) -> Result<Vec<u8>, String> {
+    let v = str_of(val);
+    if ty == "address" {
+        let a = if v == "<me>" {
+            me.to_string()
+        } else {
+            if v.starts_with('<') {
+                return Err(format!("PlaceholderNotBindable: {v}"));
+            }
+            v
+        };
+        let raw = parse_hex(&a)?;
+        if raw.len() != 20 {
+            return Err(format!("address needs 20 bytes: {a}"));
+        }
+        let mut w = vec![0u8; 12];
+        w.extend(raw);
+        return Ok(w);
+    }
+    if ty.starts_with("uint") {
+        return parse_uint_dec(&v);
+    }
+    if ty == "bool" {
+        return Ok(match v.as_str() {
+            "true" => [0u8; 31].into_iter().chain([1u8]).collect(),
+            "false" => vec![0u8; 32],
+            _ => return Err(format!("bad bool: {v}")),
+        });
+    }
+    if let Some(n) = ty.strip_prefix("bytes").and_then(|d| d.parse::<usize>().ok()) {
+        let raw = parse_hex(&v)?;
+        if raw.len() != n || !(1..=32).contains(&n) {
+            return Err(format!("bytes{n} width mismatch"));
+        }
+        let mut w = raw;
+        w.resize(32, 0);
+        return Ok(w);
+    }
+    Err(format!("unsupported type {ty}"))
+}
+
+fn encode_dynamic_tail(ty: &str, val: &Value) -> Result<Vec<u8>, String> {
+    let v = str_of(val);
+    if v.starts_with('<') {
+        return Err(format!("PlaceholderNotBindable: {v}"));
+    }
+    let raw = if ty == "bytes" {
+        parse_hex(&v)?
+    } else if ty == "string" {
+        v.as_bytes().to_vec()
+    } else {
+        return Err(format!("unsupported dynamic type {ty}"));
+    };
+    let mut out = parse_uint_dec(&raw.len().to_string())?;
+    out.extend_from_slice(&raw);
+    let pad = (32 - raw.len() % 32) % 32;
+    out.extend(std::iter::repeat(0u8).take(pad));
+    Ok(out)
+}
+
+/// Deflate inflated steps (JSON, from `inflate_flow`) into raw calls.
+/// `me` binds the `<me>` placeholder (the verified signer on-chain).
+pub fn deflate_steps(steps: &[Value], me: &str) -> Result<Vec<Option<DeflatedCall>>, String> {
+    let mut out = vec![];
+    for (i, s) in steps.iter().enumerate() {
+        let path = format!("steps[{i}]");
+        let kind = s["kind"].as_str().ok_or_else(|| format!("{path}: missing kind"))?;
+        match kind {
+            "sign" => out.push(None),
+            "send" => {
+                let to = str_of(&s["to"]);
+                let to = if to == "<me>" { me.to_string() } else { to };
+                out.push(Some(DeflatedCall {
+                    to,
+                    data: vec![],
+                    value: str_of(&s["value"]),
+                }));
+            }
+            "call" => {
+                let to = str_of(&s["to"]);
+                let to = if to == "<me>" { me.to_string() } else { to };
+                let method = s["method"].as_str().ok_or_else(|| format!("{path}: missing method"))?;
+                let mut data = parse_hex(&selector_of(method))?;
+                let args = s["args"].as_array().ok_or_else(|| format!("{path}: args"))?;
+                let n = args.len();
+                let mut heads = Vec::new();
+                let mut tails: Vec<u8> = Vec::new();
+                for a in args {
+                    let ty = a["abiType"]
+                        .as_str()
+                        .or_else(|| a["type"].as_str())
+                        .ok_or_else(|| format!("{path}: arg type"))?;
+                    let bare = ty.split_once(' ').map(|(b, _)| b).unwrap_or(ty);
+                    if bare == "bytes" || bare == "string" {
+                        let mut off = parse_uint_dec(&(32 * n + tails.len()).to_string())?;
+                        heads.append(&mut off);
+                        tails.extend(encode_dynamic_tail(bare, &a["value"])?);
+                    } else {
+                        heads.extend(encode_static(bare, &a["value"], me)?);
+                    }
+                }
+                data.extend(heads);
+                data.extend(tails);
+                let value = s.get("value").map(|v| str_of(v)).unwrap_or_else(|| "0".into());
+                out.push(Some(DeflatedCall { to, data, value }));
+            }
+            other => return Err(format!("{path}: unknown step kind {other}")),
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod deflate_tests {
+    use super::*;
+
+    #[test]
+    fn deflate_matches_ts_and_solidity_vector() {
+        let raw = include_str!("../vectors/deflate.json");
+        let v: Value = serde_json::from_str(raw).unwrap();
+        let me = v["deployer"].as_str().unwrap();
+        let steps: Vec<Value> = serde_json::from_str(&canonical_json(&v["steps"])).unwrap();
+        let calls = deflate_steps(&steps, me).unwrap();
+        let expected = v["expectedCalldata"].as_array().unwrap();
+        for (i, e) in expected.iter().enumerate() {
+            let got = calls[i].as_ref().unwrap();
+            assert_eq!(
+                format!("0x{}", hex(&got.data)),
+                e.as_str().unwrap().to_lowercase(),
+                "step {i} calldata"
+            );
+        }
+        assert!(calls[3].is_none(), "sign step is skipped");
+        assert_eq!(calls[2].as_ref().unwrap().value, "5");
+    }
+
+    #[test]
+    fn placeholder_rejected() {
+        let steps = serde_json::json!([{"kind":"call","to":"0x2222222222222222222222222222222222222222","method":"transfer(address,uint256)","value":"0","args":[{"type":"address","value":"0x3333333333333333333333333333333333333333"},{"type":"uint256","value":"<amount:tip>"}]}]);
+        let e = deflate_steps(steps.as_array().unwrap(), "0x0").unwrap_err();
+        assert!(e.contains("PlaceholderNotBindable"), "{e}");
+    }
+}

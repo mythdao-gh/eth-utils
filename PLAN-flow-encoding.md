@@ -160,8 +160,14 @@ The inverse: GKE1-I → the executable program.
   byte-identity differential vs TS.
 - [x] **F-5** Solidity deflator (re-encode + selector re-derivation +
   execute) + forge differential suite (deflate(inflate(x)) ≡ x effects).
-- [ ] **F-6** Steel deflator wiring (guest reconstructs calls; journal →
-  `_runBatchProven`), reusing autolift's harness.
+- [x] **F-6** Steel path: guest-side `flow_inflate::deflate_steps` (pure
+  Rust, differential-pinned byte-identical against the TS+Solidity vector)
+  + `SteelFlowExecutor` (proof-gated: one proof over sha256(journal) of
+  abi.encode(sourceHash, tos, datas, values), then atomic execution).
+  DEVIATION: a real risc0 guest image is deferred until a consumer needs
+  it — the deflate logic is pure/std Rust that compiles into a guest
+  unchanged, and the executor's verifier seam is autolift's
+  IRiscZeroVerifier pattern.
 - [ ] **F-7** wallitify "must-know" path: the signing approval detects a
   GKE1-I payload, renders it, and shows the deflator binding (the
   program-hash the signature authorizes).
