@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/reference-batch",
     "crates/batchcalls-core",
     "crates/batchcalls-codegen",
     "crates/batchcalls-steel",

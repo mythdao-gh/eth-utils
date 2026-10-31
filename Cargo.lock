@@ -154,6 +154,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "reference-batch"
+version = "0.1.0"
+dependencies = [
+ "batchcalls-core",
+ "hex",
+ "serde",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
