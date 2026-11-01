@@ -5,18 +5,19 @@
   "description": "GKE1 flow encoding: recursive JSON-tagged ABI/712/bytes encoding with anti-phishing placeholders",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./dist/index.d.cts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
     },
-    "./src/*": "./src/*",
     "./inflate": {
-      "types": "./dist/inflate.d.ts",
-      "default": "./dist/inflate.js"
+      "types": "./dist/inflate.d.cts",
+      "import": "./dist/inflate.js",
+      "require": "./dist/inflate.cjs"
     }
   },
   "scripts": {
-    "test": "tsc -p tsconfig.json && node --test tests/",
-    "build": "tsc -p tsconfig.json"
+    "test": "zshy && node --test tests/",
+    "build": "zshy"
   },
   "dependencies": {
     "ethers": "^6.17.0"
@@ -24,5 +25,17 @@
   "files": [
     "dist",
     "src"
-  ]
+  ],
+  "devDependencies": {
+    "zshy": "^0.8.1"
+  },
+  "zshy": {
+    "exports": {
+      ".": "./src/index.ts",
+      "./inflate": "./src/inflate.ts"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts"
 }
