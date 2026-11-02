@@ -17,6 +17,8 @@
  *   "<amount:label>"   — labeled viewer-supplied amount
  *   "<sig:N>"          — the signature produced by step N (0-based)
  *   "<deadline:SECONDS>" — timestamp N seconds after signing (permit legs)
+ *   "<nonce:bytes32>"   — a fresh random bytes32 per resolution (sign once,
+ *     reference twice via <sig:N> if the same nonce must repeat)
  *
  * A string that looks like a placeholder but is embedded in other text, or
  * appears inside a $bytes blob, is a HARD ERROR — silent substitution into
@@ -51,9 +53,49 @@ export function parsePlaceholder(token) {
                 throw new Error(`<deadline:S> needs positive seconds, got ${param}`);
             return { kind: "deadline", seconds };
         }
+        case "nonce":
+            if (param !== "bytes32")
+                throw new Error(`<nonce:…> only supports bytes32, got ${param}`);
+            return { kind: "nonce", format: "bytes32" };
         default:
             throw new Error(`unknown placeholder kind: <${kind}>`);
     }
+}
+/**
+ * 712 message fields may be placeholders, node terminals ($bytes/$concat/
+ * $uint), or STRUCTURAL plain objects/arrays (struct-typed fields). Plain
+ * containers are walked for malformed/embedded placeholders; strings inside
+ * them may be placeholders only as complete tokens.
+ */
+function validate712Value(v, path) {
+    if (typeof v === "string") {
+        if (isPlaceholder(v)) {
+            parsePlaceholder(v);
+            return;
+        }
+        if (/<[^>]*>/.test(v))
+            throw new Error(`${path}: malformed or embedded placeholder`);
+        return;
+    }
+    if (typeof v === "number" || typeof v === "bigint" || typeof v === "boolean" || v === null)
+        return;
+    if (Array.isArray(v)) {
+        v.forEach((item, i) => validate712Value(item, `${path}[${i}]`));
+        return;
+    }
+    if (typeof v === "object") {
+        const o = v;
+        if ("$bytes" in o || "$concat" in o || "$uint" in o) {
+            validateFlowExpr(o, path);
+            return;
+        }
+        if (Object.keys(o).some((k) => k.startsWith("$")))
+            throw new Error(`${path}: unknown node shape in 712 message`);
+        for (const [k, sub] of Object.entries(o))
+            validate712Value(sub, `${path}.${k}`);
+        return;
+    }
+    throw new Error(`${path}: unsupported leaf ${typeof v}`);
 }
 /** True when the string is EXACTLY one placeholder token. */
 export function isPlaceholder(s) {
@@ -79,6 +121,10 @@ export function validateFlowExpr(expr, path = "$") {
     }
     if (typeof expr === "number" || typeof expr === "bigint" || typeof expr === "boolean")
         return;
+    if (Array.isArray(expr)) {
+        expr.forEach((item, i) => validateFlowExpr(item, `${path}[${i}]`));
+        return;
+    }
     if (typeof expr !== "object" || expr === null) {
         throw new Error(`${path}: unsupported leaf ${typeof expr}`);
     }
@@ -97,9 +143,13 @@ export function validateFlowExpr(expr, path = "$") {
         parts.forEach((p, i) => validateFlowExpr(p, `${path}.$concat[${i}]`));
         return;
     }
+    if ("$uint" in expr) {
+        validateFlowExpr(expr.$uint, `${path}.$uint`);
+        return;
+    }
     if ("$abi" in expr) {
         const node = expr;
-        if (typeof node.$abi !== "string" || !/^[a-zA-Z0-9_]*\([^)]*\)$/.test(node.$abi)) {
+        if (typeof node.$abi !== "string" || !/^[a-zA-Z0-9_$]+\(.*\)$/.test(node.$abi)) {
             throw new Error(`${path}.$abi: must be "name(type,…)"`);
         }
         if (!Array.isArray(node.args))
@@ -113,7 +163,7 @@ export function validateFlowExpr(expr, path = "$") {
             throw new Error(`${path}.$712: needs { domain, types, message }`);
         }
         for (const [k, v] of Object.entries(td.message)) {
-            validateFlowExpr(v, `${path}.$712.message.${k}`);
+            validate712Value(v, `${path}.$712.message.${k}`);
         }
         return;
     }

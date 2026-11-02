@@ -4,7 +4,7 @@
  * validator gates input; resolution re-checks that no placeholder survives
  * substitution.
  */
-import { Interface, concat, isHexString } from "ethers";
+import { Interface, concat, isHexString, hexlify, randomBytes, toBeHex, zeroPadValue } from "ethers";
 import {
   validateFlow,
   validateSigRefs,
@@ -94,11 +94,14 @@ function evalValue(expr: FlowExpr, ctx: EvalCtx, path: string): unknown {
           const now = ctx.sub.now ? ctx.sub.now() : BigInt(Math.floor(Date.now() / 1000));
           return now + BigInt(ph.seconds);
         }
+        case "nonce":
+          return hexlify(randomBytes(32));
       }
     }
     return expr;
   }
   if (typeof expr === "number" || typeof expr === "bigint" || typeof expr === "boolean") return expr;
+  if (Array.isArray(expr)) return expr.map((item, i) => evalValue(item, ctx, `${path}[${i}]`));
   if ("$bytes" in expr) return expr.$bytes;
   if ("$concat" in expr) {
     const parts = expr.$concat.map((p, i) => {
@@ -108,6 +111,10 @@ function evalValue(expr: FlowExpr, ctx: EvalCtx, path: string): unknown {
       return v as Hex;
     });
     return concat(parts);
+  }
+  if ("$uint" in expr) {
+    const v = evalValue(expr.$uint, ctx, `${path}.$uint`);
+    return zeroPadValue(toBeHex(BigInt(v as string | number | bigint)), 32);
   }
   if ("$abi" in expr) {
     // NOTE: the format validator rejects parentheses inside the signature,

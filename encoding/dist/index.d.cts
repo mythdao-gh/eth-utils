@@ -17,6 +17,8 @@
  *   "<amount:label>"   — labeled viewer-supplied amount
  *   "<sig:N>"          — the signature produced by step N (0-based)
  *   "<deadline:SECONDS>" — timestamp N seconds after signing (permit legs)
+ *   "<nonce:bytes32>"   — a fresh random bytes32 per resolution (sign once,
+ *     reference twice via <sig:N> if the same nonce must repeat)
  *
  * A string that looks like a placeholder but is embedded in other text, or
  * appears inside a $bytes blob, is a HARD ERROR — silent substitution into
@@ -36,7 +38,9 @@ export type FlowExpr = {
     $bytes: string;
 } | {
     $concat: FlowExpr[];
-} | string | number | bigint | boolean;
+} | {
+    $uint: FlowExpr;
+} | readonly FlowExpr[] | string | number | bigint | boolean;
 export type Placeholder = {
     kind: "me";
 } | {
@@ -48,6 +52,9 @@ export type Placeholder = {
 } | {
     kind: "deadline";
     seconds: number;
+} | {
+    kind: "nonce";
+    format: "bytes32";
 };
 /**
  * Parse a placeholder token. Throws on unknown placeholder kinds, malformed

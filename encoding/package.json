@@ -13,6 +13,11 @@
       "types": "./dist/inflate.d.cts",
       "import": "./dist/inflate.js",
       "require": "./dist/inflate.cjs"
+    },
+    "./encode": {
+      "types": "./dist/encode.d.cts",
+      "import": "./dist/encode.js",
+      "require": "./dist/encode.cjs"
     }
   },
   "scripts": {
@@ -32,7 +37,8 @@
   "zshy": {
     "exports": {
       ".": "./src/index.ts",
-      "./inflate": "./src/inflate.ts"
+      "./inflate": "./src/inflate.ts",
+      "./encode": "./src/encode.ts"
     }
   },
   "main": "./dist/index.cjs",
