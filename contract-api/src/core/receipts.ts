@@ -13,12 +13,17 @@ const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 
 export interface ReceiptLogLike {
   address: string;
-  topics: string[];
+  topics: readonly string[];
   data: string;
 }
+/**
+ * Receipt shape deliberately widened for mutual assignability with minimal
+ * consumer types (qrly's EvmReceipt uses readonly logs and `number | null`
+ * status for pending receipts).
+ */
 export interface ReceiptLike {
-  logs: ReceiptLogLike[];
-  status?: number;
+  logs: readonly ReceiptLogLike[];
+  status?: number | null | undefined;
 }
 
 export interface DonationQuery {
