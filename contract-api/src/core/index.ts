@@ -32,3 +32,5 @@ export * from "./signers.js";
 export * from "./auth.js";
 export { resolveFlow, executeFlow, FlowExecutionError, subEnvelopes } from "./flow.js";
 export type { FlowSubstitution, FlowHost, FlowHosts, ExecuteOptions, FlowEvent, ResolvedStep, SubEnvelope } from "./flow.js";
+export { findDonationInReceipt } from "./receipts.js";
+export type { DonationQuery, DonationMatch, ReceiptLike, ReceiptLogLike } from "./receipts.js";

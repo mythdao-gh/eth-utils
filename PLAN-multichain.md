@@ -162,7 +162,7 @@ verification must accept the wrapper hash:
 - [x] **M-4** GKE1-I v2 envelope (`chainId` per step) + per-chain
   sub-envelope signing in the interpreter + deflator segment filtering;
   three-language vectors updated.
-- [ ] **M-5** `findDonationInReceipt` in contract-api + qrly interop
+- [x] **M-5** `findDonationInReceipt` in contract-api + qrly interop
   vectors (wrapper-hash acceptance).
 - [ ] **M-6** examples as tested fixtures: the bridge+swap flow drives a
   two-anvil test (mainnet-fork-ish sim: two local chains, mock bridge
