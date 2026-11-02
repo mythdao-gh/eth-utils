@@ -164,10 +164,11 @@ The inverse: GKE1-I → the executable program.
   Rust, differential-pinned byte-identical against the TS+Solidity vector)
   + `SteelFlowExecutor` (proof-gated: one proof over sha256(journal) of
   abi.encode(sourceHash, tos, datas, values), then atomic execution).
-  DEVIATION: a real risc0 guest image is deferred until a consumer needs
-  it — the deflate logic is pure/std Rust that compiles into a guest
-  unchanged, and the executor's verifier seam is autolift's
-  IRiscZeroVerifier pattern.
+  RESOLVED (post-v1): a real guest image now exists — flow-deflate-guest
+  (risc0, deflates via flow-inflate and commits the executor journal) +
+  flow-deflate-host (ExecutorEnv runner); the forge gate executes the
+  guest-produced journal through SteelFlowExecutor and pins the journal
+  round-trip byte-identically.
 - [x] **F-7** wallitify "must-know" path: the signing approval detects a
   GKE1-I payload, renders it, and shows the deflator binding (the
   program-hash the signature authorizes).

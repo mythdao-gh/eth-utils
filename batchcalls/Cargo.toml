@@ -8,6 +8,7 @@ members = [
     "crates/batchcalls-steel",
     "crates/batchcalls-host",
     "crates/flow-inflate",
+    "crates/flow-deflate-host",
 ]
 
 [workspace.dependencies]
