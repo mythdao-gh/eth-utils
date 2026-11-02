@@ -62,6 +62,8 @@ function resolveLeaf(v: string | number | boolean, ctx: EncodingContext, where: 
     }
     case "nonce":
       return hexlify(randomBytes(32));
+    case "step":
+      throw new Error(`${where}: <step:N.tx> is runtime-only — not resolvable at encode time`);
   }
 }
 

@@ -29,7 +29,19 @@ export interface InflatedSign {
         message: Record<string, FlowExpr>;
     };
 }
-export type InflatedStep = InflatedCall | InflatedSend | InflatedSign;
+/** An inflated cross-chain wait: the subscription, as typed strings. */
+export interface InflatedAwait {
+    kind: "await";
+    emitter: FlowExpr;
+    topic0: string;
+    /** topic1..3 match entries. */
+    args: InflatedArg[];
+    timeout?: number | undefined;
+}
+export type InflatedStep = (InflatedCall | InflatedSend | InflatedSign | InflatedAwait) & {
+    /** Chain this step executes on (absent = flow default chain). */
+    chainId?: number;
+};
 /** GKE1-I: one typed-data-document-shaped flow; signable as EIP-712. */
 export interface InflatedFlow {
     format: "GKE1-I";

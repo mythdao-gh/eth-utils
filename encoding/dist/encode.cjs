@@ -51,6 +51,8 @@ function resolveLeaf(v, ctx, where) {
         }
         case "nonce":
             return (0, ethers_1.hexlify)((0, ethers_1.randomBytes)(32));
+        case "step":
+            throw new Error(`${where}: <step:N.tx> is runtime-only — not resolvable at encode time`);
     }
 }
 function resolveValue(v, ctx, where) {

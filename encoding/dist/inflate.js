@@ -112,10 +112,29 @@ export function inflateFlow(flow) {
     const steps = flow.map((step, i) => {
         const path = `steps[${i}]`;
         if (step.kind === "send")
-            return { kind: "send", to: step.to, value: step.value };
+            return { kind: "send", to: step.to, value: step.value, ...(step.chain !== undefined ? { chainId: step.chain } : {}) };
+        if (step.kind === "await") {
+            // await steps carry their subscription as strings; deflators skip them
+            const args = Object.entries(step.event.match ?? {}).map(([k, v]) => ({
+                type: k,
+                value: v,
+            }));
+            return {
+                kind: "await",
+                emitter: step.event.emitter,
+                topic0: step.event.topic0,
+                args,
+                ...(step.timeout !== undefined ? { timeout: step.timeout } : {}),
+                ...(step.chain !== undefined ? { chainId: step.chain } : {}),
+            };
+        }
         if (step.kind === "sign") {
             if (typeof step.data === "object" && "$712" in step.data) {
-                return { kind: "sign", typedData: step.data.$712 };
+                return {
+                    kind: "sign",
+                    typedData: step.data.$712,
+                    ...(step.chain !== undefined ? { chainId: step.chain } : {}),
+                };
             }
             throw new Error(`${path}: only $712 sign steps inflate (personal_sign messages are opaque)`);
         }
@@ -127,6 +146,7 @@ export function inflateFlow(flow) {
             selector,
             args,
             ...(step.value !== undefined ? { value: step.value } : {}),
+            ...(step.chain !== undefined ? { chainId: step.chain } : {}),
         };
     });
     return { format: "GKE1-I", version: 1, steps, sourceHash: flowSourceHash(flow) };
@@ -185,6 +205,15 @@ export function inflatedFlowMessage(inflated) {
             }
             if (s.kind === "send")
                 return { kind: "send", to: str(s.to), method: "", value: str(s.value), args: [] };
+            if (s.kind === "await") {
+                return {
+                    kind: "await",
+                    to: str(s.emitter),
+                    method: s.topic0,
+                    value: s.timeout !== undefined ? String(s.timeout) : "",
+                    args: s.args.map((a) => ({ abiType: a.type, value: str(a.value) })),
+                };
+            }
             // sign steps commit as the canonical hash of their typed-data tree
             return { kind: "sign", to: "", method: "", value: keccak256(toUtf8Bytes(canonicalJson(s.typedData))), args: [] };
         }),

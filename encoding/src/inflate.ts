@@ -55,7 +55,20 @@ export interface InflatedSign {
   typedData: { domain: unknown; types: unknown; primaryType?: string; message: Record<string, FlowExpr> };
 }
 
-export type InflatedStep = InflatedCall | InflatedSend | InflatedSign;
+/** An inflated cross-chain wait: the subscription, as typed strings. */
+export interface InflatedAwait {
+  kind: "await";
+  emitter: FlowExpr;
+  topic0: string;
+  /** topic1..3 match entries. */
+  args: InflatedArg[];
+  timeout?: number | undefined;
+}
+
+export type InflatedStep = (InflatedCall | InflatedSend | InflatedSign | InflatedAwait) & {
+  /** Chain this step executes on (absent = flow default chain). */
+  chainId?: number;
+};
 
 /** GKE1-I: one typed-data-document-shaped flow; signable as EIP-712. */
 export interface InflatedFlow {
@@ -171,21 +184,41 @@ export function inflateFlow(flow: Flow): InflatedFlow {
   validateSigRefs(flow);
   const steps: InflatedStep[] = flow.map((step, i) => {
     const path = `steps[${i}]`;
-    if (step.kind === "send") return { kind: "send", to: step.to, value: step.value };
+    if (step.kind === "send") return { kind: "send", to: step.to, value: step.value, ...(step.chain !== undefined ? { chainId: step.chain } : {}) };
+    if (step.kind === "await") {
+      // await steps carry their subscription as strings; deflators skip them
+      const args: InflatedArg[] = Object.entries(step.event.match ?? {}).map(([k, v]) => ({
+        type: k,
+        value: v,
+      }));
+      return {
+        kind: "await" as const,
+        emitter: step.event.emitter,
+        topic0: step.event.topic0,
+        args,
+        ...(step.timeout !== undefined ? { timeout: step.timeout } : {}),
+        ...(step.chain !== undefined ? { chainId: step.chain } : {}),
+      };
+    }
     if (step.kind === "sign") {
       if (typeof step.data === "object" && "$712" in step.data) {
-        return { kind: "sign", typedData: step.data.$712 as InflatedSign["typedData"] };
+        return {
+          kind: "sign",
+          typedData: step.data.$712 as InflatedSign["typedData"],
+          ...(step.chain !== undefined ? { chainId: step.chain } : {}),
+        };
       }
       throw new Error(`${path}: only $712 sign steps inflate (personal_sign messages are opaque)`);
     }
     const { method, selector, args } = inflateData(step.data, `${path}.data`);
     return {
-      kind: "call",
+      kind: "call" as const,
       to: step.to,
       method,
       selector,
       args,
       ...(step.value !== undefined ? { value: step.value } : {}),
+      ...(step.chain !== undefined ? { chainId: step.chain } : {}),
     };
   });
   return { format: "GKE1-I", version: 1, steps, sourceHash: flowSourceHash(flow) };
@@ -244,6 +277,15 @@ export function inflatedFlowMessage(inflated: InflatedFlow): {
         };
       }
       if (s.kind === "send") return { kind: "send", to: str(s.to), method: "", value: str(s.value), args: [] };
+      if (s.kind === "await") {
+        return {
+          kind: "await",
+          to: str(s.emitter),
+          method: s.topic0,
+          value: s.timeout !== undefined ? String(s.timeout) : "",
+          args: s.args.map((a) => ({ abiType: a.type, value: str(a.value) })),
+        };
+      }
       // sign steps commit as the canonical hash of their typed-data tree
       return { kind: "sign", to: "", method: "", value: keccak256(toUtf8Bytes(canonicalJson(s.typedData))), args: [] };
     }),

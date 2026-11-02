@@ -19,6 +19,7 @@
  *   "<deadline:SECONDS>" — timestamp N seconds after signing (permit legs)
  *   "<nonce:bytes32>"   — a fresh random bytes32 per resolution (sign once,
  *     reference twice via <sig:N> if the same nonce must repeat)
+ *   "<step:N.tx>"       — the transaction hash produced by step N
  *
  * A string that looks like a placeholder but is embedded in other text, or
  * appears inside a $bytes blob, is a HARD ERROR — silent substitution into
@@ -55,6 +56,10 @@ export type Placeholder = {
 } | {
     kind: "nonce";
     format: "bytes32";
+} | {
+    kind: "step";
+    step: number;
+    field: "tx";
 };
 /**
  * Parse a placeholder token. Throws on unknown placeholder kinds, malformed
@@ -75,18 +80,37 @@ export declare function validateFlowExpr(expr: FlowExpr, path?: string): void;
  * One executable step. `send` transfers native value; `call` invokes a
  * contract; `sign` produces a signature other steps consume via <sig:N>.
  */
+/**
+ * The await event subscription: emitter contract, topic0 (event sighash),
+ * and indexed topic1..3 match values (placeholders allowed, e.g.
+ * "<step:1.tx>"). Cross-chain flows block here until the destination
+ * chain confirms.
+ */
+export interface AwaitEvent {
+    emitter: FlowExpr;
+    topic0: string;
+    match?: Record<string, FlowExpr>;
+}
 export type FlowStep = {
     kind: "send";
+    chain?: number;
     to: FlowExpr;
     value: FlowExpr;
 } | {
     kind: "call";
+    chain?: number;
     to: FlowExpr;
     data: FlowExpr;
     value?: FlowExpr;
 } | {
     kind: "sign";
+    chain?: number;
     data: FlowExpr;
+} | {
+    kind: "await";
+    chain?: number;
+    event: AwaitEvent;
+    timeout?: number;
 };
 export type Flow = FlowStep[];
 /** Validate every step's expressions (anti-phishing gate, flow level). */

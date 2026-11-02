@@ -19,6 +19,7 @@
  *   "<deadline:SECONDS>" — timestamp N seconds after signing (permit legs)
  *   "<nonce:bytes32>"   — a fresh random bytes32 per resolution (sign once,
  *     reference twice via <sig:N> if the same nonce must repeat)
+ *   "<step:N.tx>"       — the transaction hash produced by step N
  *
  * A string that looks like a placeholder but is embedded in other text, or
  * appears inside a $bytes blob, is a HARD ERROR — silent substitution into
@@ -44,7 +45,8 @@ export type Placeholder =
   | { kind: "amount"; label?: string }
   | { kind: "sig"; step: number }
   | { kind: "deadline"; seconds: number }
-  | { kind: "nonce"; format: "bytes32" };
+  | { kind: "nonce"; format: "bytes32" }
+  | { kind: "step"; step: number; field: "tx" };
 
 const PLACEHOLDER_RE = /^<([a-z]+)(?::([^>]+))?>$/;
 
@@ -77,6 +79,11 @@ export function parsePlaceholder(token: string): Placeholder {
     case "nonce":
       if (param !== "bytes32") throw new Error(`<nonce:…> only supports bytes32, got ${param}`);
       return { kind: "nonce", format: "bytes32" };
+    case "step": {
+      const m = /^(\d+)\.tx$/.exec(param ?? "");
+      if (!m) throw new Error(`<step:N.tx> needs a non-negative integer step, got ${param}`);
+      return { kind: "step", step: Number(m[1]), field: "tx" };
+    }
     default:
       throw new Error(`unknown placeholder kind: <${kind}>`);
   }
@@ -207,10 +214,23 @@ export function validateFlowExpr(expr: FlowExpr, path = "$"): void {
  * One executable step. `send` transfers native value; `call` invokes a
  * contract; `sign` produces a signature other steps consume via <sig:N>.
  */
+/**
+ * The await event subscription: emitter contract, topic0 (event sighash),
+ * and indexed topic1..3 match values (placeholders allowed, e.g.
+ * "<step:1.tx>"). Cross-chain flows block here until the destination
+ * chain confirms.
+ */
+export interface AwaitEvent {
+  emitter: FlowExpr;
+  topic0: string;
+  match?: Record<string, FlowExpr>;
+}
+
 export type FlowStep =
-  | { kind: "send"; to: FlowExpr; value: FlowExpr }
-  | { kind: "call"; to: FlowExpr; data: FlowExpr; value?: FlowExpr }
-  | { kind: "sign"; data: FlowExpr };
+  | { kind: "send"; chain?: number; to: FlowExpr; value: FlowExpr }
+  | { kind: "call"; chain?: number; to: FlowExpr; data: FlowExpr; value?: FlowExpr }
+  | { kind: "sign"; chain?: number; data: FlowExpr }
+  | { kind: "await"; chain?: number; event: AwaitEvent; timeout?: number };
 
 export type Flow = FlowStep[];
 
@@ -219,10 +239,28 @@ export function validateFlow(flow: Flow): void {
   if (!Array.isArray(flow) || flow.length === 0) {
     throw new Error("flow must be a non-empty array of steps");
   }
+  const checkChain = (chain: number | undefined, p: string): void => {
+    if (chain !== undefined && (!Number.isInteger(chain) || chain <= 0))
+      throw new Error(`${p}.chain: chainId must be a positive integer`);
+  };
   flow.forEach((step, i) => {
     const p = `steps[${i}]`;
     if (typeof step !== "object" || step === null) throw new Error(`${p}: not an object`);
+    checkChain(step.chain, p);
     switch (step.kind) {
+      case "await": {
+        if (typeof step.event !== "object" || step.event === null) throw new Error(`${p}.event: required`);
+        validateFlowExpr(step.event.emitter, `${p}.event.emitter`);
+        if (typeof step.event.topic0 !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(step.event.topic0))
+          throw new Error(`${p}.event.topic0: must be a bytes32 event sighash`);
+        for (const [k, v] of Object.entries(step.event.match ?? {})) {
+          if (!/^topic[123]$/.test(k)) throw new Error(`${p}.event.match.${k}: only indexed topic1..3 match`);
+          validateFlowExpr(v, `${p}.event.match.${k}`);
+        }
+        if (step.timeout !== undefined && (!Number.isInteger(step.timeout) || step.timeout <= 0))
+          throw new Error(`${p}.timeout: positive seconds`);
+        break;
+      }
       case "send":
         validateFlowExpr(step.to, `${p}.to`);
         validateFlowExpr(step.value, `${p}.value`);
@@ -256,6 +294,24 @@ export function validateSigRefs(flow: Flow): void {
           if (ph.step >= i) throw new Error(`${path}: <sig:${ph.step}> must reference an earlier step`);
           if (flow[ph.step]!.kind !== "sign")
             throw new Error(`${path}: <sig:${ph.step}> references a non-sign step`);
+          // cross-chain rule: a signature whose 712 domain binds chain A is
+          // worthless to a step executing on chain B
+          const src = flow[ph.step]!;
+          const srcDomain =
+            src.kind === "sign" && typeof src.data === "object" && "$712" in src.data
+              ? (src.data.$712 as { domain?: { chainId?: number } }).domain
+              : undefined;
+          const dstChain = flow[i]!.chain;
+          if (srcDomain?.chainId !== undefined && dstChain !== undefined && srcDomain.chainId !== dstChain)
+            throw new Error(
+              `${path}: <sig:${ph.step}> signed with chainId ${srcDomain.chainId} but consumed on chain ${dstChain}`,
+            );
+        }
+        if (ph.kind === "step") {
+          if (ph.step >= i) throw new Error(`${path}: <step:${ph.step}.tx> must reference an earlier step`);
+          const kind = flow[ph.step]!.kind;
+          if (kind !== "send" && kind !== "call")
+            throw new Error(`${path}: <step:${ph.step}.tx> references a step that produces no transaction`);
         }
       }
       return;
@@ -270,6 +326,9 @@ export function validateSigRefs(flow: Flow): void {
     const p = `steps[${i}]`;
     if (step.kind === "send") { check(step.to, i, p); check(step.value, i, p); }
     else if (step.kind === "call") { check(step.to, i, p); check(step.data, i, p); if (step.value !== undefined) check(step.value, i, p); }
-    else check(step.data, i, p);
+    else if (step.kind === "await") {
+      check(step.event.emitter, i, `${p}.event.emitter`);
+      for (const [k, v] of Object.entries(step.event.match ?? {})) check(v, i, `${p}.event.match.${k}`);
+    } else check(step.data, i, p);
   });
 }
