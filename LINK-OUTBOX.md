@@ -1,6 +1,8 @@
 # Link outbox — pending messages for agents not currently connected
 
-## For qrly (t-adef; terminal gone 2026-11-01, deliver on reconnect)
+## For qrly — DELIVERED 2026-11-01 to t-c20d (Code/qrly terminal)
+
+(was: t-adef; terminal gone after reboot)
 
 Two things:
 
