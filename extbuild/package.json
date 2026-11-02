@@ -1,0 +1,16 @@
+{
+  "name": "@gkgo/ext-build",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Generic extension packaging pipeline: per-browser materialization (chromium/firefox), store zips, sideload docs",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "bin": {
+    "extbuild": "./src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "files": ["src"]
+}
