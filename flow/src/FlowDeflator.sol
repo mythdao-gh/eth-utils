@@ -24,19 +24,20 @@ contract FlowDeflator {
         string value;
     }
     struct InflatedStep {
-        string kind; // "call" | "send" | "sign"
+        string kind; // "call" | "send" | "sign" | "await"
         string to;
         string method; // sighash form: "transfer(address,uint256)"
         string value; // decimal wei, "" for sign steps
+        uint256 chainId; // 0 = "the executing chain" (single-chain envelopes only)
         InflatedArg[] args;
     }
 
     bytes32 public constant ARG_TYPEHASH = keccak256("InflatedArg(string abiType,string value)");
     bytes32 public constant STEP_TYPEHASH =
-        keccak256("InflatedStep(string kind,string to,string method,string value,InflatedArg[] args)InflatedArg(string abiType,string value)");
+        keccak256("InflatedStep(string kind,string to,string method,string value,uint256 chainId,InflatedArg[] args)InflatedArg(string abiType,string value)");
     bytes32 public constant FLOW_TYPEHASH =
         keccak256(
-            "InflatedFlow(bytes32 sourceHash,InflatedStep[] steps)InflatedArg(string abiType,string value)InflatedStep(string kind,string to,string method,string value,InflatedArg[] args)"
+            "InflatedFlow(bytes32 sourceHash,InflatedStep[] steps)InflatedArg(string abiType,string value)InflatedStep(string kind,string to,string method,string value,uint256 chainId,InflatedArg[] args)"
         );
 
     function domainSeparator() public view returns (bytes32) {
@@ -63,6 +64,7 @@ contract FlowDeflator {
                 keccak256(bytes(s.to)),
                 keccak256(bytes(s.method)),
                 keccak256(bytes(s.value)),
+                s.chainId,
                 keccak256(abi.encodePacked(argHashes))
             )
         );
@@ -225,7 +227,7 @@ contract FlowDeflator {
      */
     function deflate(InflatedStep[] memory steps, address me)
         public
-        pure
+        view
         returns (address[] memory tos, bytes[] memory datas, uint256[] memory values)
     {
         tos = new address[](steps.length);
@@ -233,6 +235,8 @@ contract FlowDeflator {
         values = new uint256[](steps.length);
         for (uint256 i = 0; i < steps.length; i++) {
             InflatedStep memory s = steps[i];
+            // segment filtering: execute only this chain's steps (0 = single-chain)
+            if (s.chainId != 0 && s.chainId != block.chainid) continue;
             bytes32 kind = keccak256(bytes(s.kind));
             if (kind == keccak256("call")) {
                 tos[i] = _parseAddress(s.to, me);
@@ -241,8 +245,8 @@ contract FlowDeflator {
             } else if (kind == keccak256("send")) {
                 tos[i] = _parseAddress(s.to, me);
                 values[i] = _parseUint(s.value);
-            } else if (kind == keccak256("sign")) {
-                // off-chain commitment only
+            } else if (kind == keccak256("sign") || kind == keccak256("await")) {
+                // off-chain: sign is a commitment; await is interpreter-side
             } else {
                 revert("unknown step kind");
             }
@@ -267,7 +271,9 @@ contract FlowDeflator {
         (address[] memory tos, bytes[] memory datas, uint256[] memory values) = deflate(steps, signer);
         results = new bytes[](steps.length);
         for (uint256 i = 0; i < steps.length; i++) {
-            if (keccak256(bytes(steps[i].kind)) == keccak256("sign")) continue;
+            bytes32 kind = keccak256(bytes(steps[i].kind));
+            if (kind == keccak256("sign") || kind == keccak256("await")) continue;
+            if (steps[i].chainId != 0 && steps[i].chainId != block.chainid) continue;
             (bool ok, bytes memory ret) = tos[i].call{value: values[i]}(datas[i]);
             if (!ok) {
                 assembly {

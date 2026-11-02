@@ -5,6 +5,7 @@ exports.registryLookup = registryLookup;
 exports.canonicalJson = canonicalJson;
 exports.inflateFlow = inflateFlow;
 exports.inflatedFlowMessage = inflatedFlowMessage;
+exports.subEnvelopeChains = subEnvelopeChains;
 /**
  * GKE1-I inflation: derive the typed-data-only ("inflated") form of a flow.
  *
@@ -156,6 +157,10 @@ function inflateFlow(flow) {
             ...(step.chain !== undefined ? { chainId: step.chain } : {}),
         };
     });
+    const execSteps = steps.filter((s) => s.kind !== "sign");
+    const withChain = execSteps.filter((s) => s.chainId !== undefined);
+    if (withChain.length > 0 && withChain.length !== execSteps.length)
+        throw new Error("mixed chain scoping: if any executable step declares a chain, every executable step must");
     return { format: "GKE1-I", version: 1, steps, sourceHash: flowSourceHash(flow) };
 }
 /**
@@ -172,6 +177,7 @@ exports.INFLATED_FLOW_TYPES = {
         { name: "to", type: "string" },
         { name: "method", type: "string" },
         { name: "value", type: "string" },
+        { name: "chainId", type: "uint256" },
         { name: "args", type: "InflatedArg[]" },
     ],
     InflatedFlow: [
@@ -201,28 +207,51 @@ function inflatedFlowMessage(inflated) {
     return {
         sourceHash: inflated.sourceHash,
         steps: inflated.steps.map((s) => {
+            const chainId = s.chainId ?? 0;
             if (s.kind === "call") {
                 return {
                     kind: "call",
                     to: str(s.to),
                     method: s.method,
                     value: s.value !== undefined ? str(s.value) : "0",
+                    chainId,
                     args: s.args.map((a) => ({ abiType: a.type, value: str(a.value) })),
                 };
             }
             if (s.kind === "send")
-                return { kind: "send", to: str(s.to), method: "", value: str(s.value), args: [] };
+                return { kind: "send", to: str(s.to), method: "", value: str(s.value), chainId, args: [] };
             if (s.kind === "await") {
                 return {
                     kind: "await",
                     to: str(s.emitter),
                     method: s.topic0,
                     value: s.timeout !== undefined ? String(s.timeout) : "",
+                    chainId,
                     args: s.args.map((a) => ({ abiType: a.type, value: str(a.value) })),
                 };
             }
             // sign steps commit as the canonical hash of their typed-data tree
-            return { kind: "sign", to: "", method: "", value: (0, ethers_1.keccak256)((0, ethers_1.toUtf8Bytes)(canonicalJson(s.typedData))), args: [] };
+            return { kind: "sign", to: "", method: "", value: (0, ethers_1.keccak256)((0, ethers_1.toUtf8Bytes)(canonicalJson(s.typedData))), chainId, args: [] };
         }),
     };
+}
+/**
+ * Per-chain sub-envelopes: the chains an inflated flow touches, for
+ * per-chain signing (712 domains bind chainId, so each chain's deflator
+ * verifies its own signature over the SAME message — the full step list,
+ * each step chainId-tagged, all committed to the global sourceHash). The
+ * deflator on chain X executes only steps with chainId == X.
+ *
+ * Mixing rule (enforced by inflateFlow): if ANY executable step declares
+ * a chain, every executable step must — chainless steps (chainId 0) are
+ * only safe in single-chain envelopes, where 0 means "this chain".
+ */
+function subEnvelopeChains(inflated) {
+    const chains = new Set();
+    for (const s of inflated.steps) {
+        const c = s.chainId;
+        if (c !== undefined && c !== 0)
+            chains.add(c);
+    }
+    return [...chains].sort((a, b) => a - b);
 }

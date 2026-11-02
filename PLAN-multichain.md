@@ -159,7 +159,7 @@ verification must accept the wrapper hash:
   segment receipts, partial-completion reporting.
 - [ ] **M-3** wallitify display: chain-grouped steps, multi-chain banner,
   await rendering.
-- [ ] **M-4** GKE1-I v2 envelope (`chainId` per step) + per-chain
+- [x] **M-4** GKE1-I v2 envelope (`chainId` per step) + per-chain
   sub-envelope signing in the interpreter + deflator segment filtering;
   three-language vectors updated.
 - [ ] **M-5** `findDonationInReceipt` in contract-api + qrly interop

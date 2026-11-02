@@ -19,6 +19,7 @@ const steps = [
     to: TOKEN,
     method: "transfer(address,uint256)",
     value: "0",
+    chainId: 0,
     args: [
       { abiType: "address", value: BOB },
       { abiType: "uint256", value: "7" },
@@ -29,10 +30,11 @@ const steps = [
     to: VAULT,
     method: "runBatch(bytes)",
     value: "0",
+    chainId: 0,
     args: [{ abiType: "bytes", value: "0xdeadbeef" }],
   },
-  { kind: "send", to: BOB, method: "", value: "5", args: [] },
-  { kind: "sign", to: "", method: "", value: keccak256(toUtf8Bytes("the off-chain permit")), args: [] },
+  { kind: "send", to: BOB, method: "", value: "5", chainId: 0, args: [] },
+  { kind: "sign", to: "", method: "", value: keccak256(toUtf8Bytes("the off-chain permit")), chainId: 0, args: [] },
 ];
 
 const domain = { name: "GKE1-I InflatedFlow", version: "1", chainId: 31337, verifyingContract: VERIFYING };

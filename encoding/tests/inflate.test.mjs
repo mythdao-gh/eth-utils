@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
-import { inflateFlow, inflatedFlowMessage, INFLATED_FLOW_TYPES, canonicalJson, registryLookup } from "../dist/inflate.js";
+import { inflateFlow, inflatedFlowMessage, INFLATED_FLOW_TYPES, canonicalJson, registryLookup, subEnvelopeChains } from "../dist/inflate.js";
 
 const ME = "<me>";
 const TOKEN = "0x2222222222222222222222222222222222222222";
@@ -88,4 +88,32 @@ test("sourceHash is key-order independent", () => {
   const a = [{ kind: "send", to: "0x0000000000000000000000000000000000000001", value: 5 }];
   const b = [{ value: 5, to: "0x0000000000000000000000000000000000000001", kind: "send" }];
   assert.equal(inflateFlow(a).sourceHash, inflateFlow(b).sourceHash);
+});
+
+test("mixed chain scoping is rejected; uniform scoping carries chainId", () => {
+  const mixed = inflateSafe => inflateSafe([
+    { kind: "call", chain: 1, to: TOKEN, data: { $bytes: "0x095ea7b3" + "00".repeat(64) } },
+    { kind: "send", to: "<me>", value: 5 },
+  ]);
+  assert.throws(() => mixed(inflateFlow), /mixed chain scoping/);
+  const uniform = inflateFlow([
+    { kind: "call", chain: 1, to: TOKEN, data: { $bytes: "0x095ea7b3" + "00".repeat(64) } },
+    { kind: "send", chain: 1, to: "<me>", value: 5 },
+  ]);
+  assert.equal(uniform.steps[0].chainId, 1);
+  assert.equal(uniform.steps[1].chainId, 1);
+  assert.equal(subEnvelopeChains(uniform)[0], 1);
+});
+
+test("multi-chain envelope: every step carries chainId; sub-envelope chains sorted", async () => {
+  const { subEnvelopeChains } = await import("../dist/inflate.js");
+  const flow = inflateFlow([
+    { kind: "call", chain: 8453, to: TOKEN, data: { $bytes: "0x095ea7b3" + "00".repeat(64) } },
+    { kind: "await", chain: 1, event: { emitter: TOKEN, topic0: "0x" + "ab".repeat(32) } },
+    { kind: "call", chain: 1, to: TOKEN, data: { $bytes: "0x095ea7b3" + "00".repeat(64) } },
+  ]);
+  const msg = inflatedFlowMessage(flow);
+  assert.deepEqual(msg.steps.map((s) => s.chainId), [8453, 1, 1]);
+  assert.equal(msg.steps[1].kind, "await");
+  assert.deepEqual(subEnvelopeChains(flow), [1, 8453]);
 });

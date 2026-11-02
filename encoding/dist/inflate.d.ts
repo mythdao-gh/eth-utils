@@ -79,9 +79,22 @@ export declare function inflatedFlowMessage(inflated: InflatedFlow): {
         to: string;
         method: string;
         value: string;
+        chainId: number;
         args: {
             abiType: string;
             value: string;
         }[];
     }[];
 };
+/**
+ * Per-chain sub-envelopes: the chains an inflated flow touches, for
+ * per-chain signing (712 domains bind chainId, so each chain's deflator
+ * verifies its own signature over the SAME message — the full step list,
+ * each step chainId-tagged, all committed to the global sourceHash). The
+ * deflator on chain X executes only steps with chainId == X.
+ *
+ * Mixing rule (enforced by inflateFlow): if ANY executable step declares
+ * a chain, every executable step must — chainless steps (chainId 0) are
+ * only safe in single-chain envelopes, where 0 means "this chain".
+ */
+export declare function subEnvelopeChains(inflated: InflatedFlow): number[];

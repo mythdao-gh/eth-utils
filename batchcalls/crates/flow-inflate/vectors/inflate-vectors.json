@@ -43,7 +43,7 @@
       }
     ],
     "inflatedCanonical": "{\"format\":\"GKE1-I\",\"sourceHash\":\"0x38defa70115121e33b976bd7efa1dce423ea0f70f0885500544bd00e793891c3\",\"steps\":[{\"kind\":\"sign\",\"typedData\":{\"domain\":{\"chainId\":31337,\"name\":\"App\"},\"message\":{\"owner\":\"<me>\"},\"primaryType\":\"Permit\",\"types\":{\"Permit\":[{\"name\":\"owner\",\"type\":\"address\"}]}}},{\"args\":[{\"type\":\"address\",\"value\":\"<me>\"},{\"type\":\"uint256\",\"value\":\"<amount:tip>\"}],\"kind\":\"call\",\"method\":\"transfer(address,uint256)\",\"selector\":\"0xa9059cbb\",\"to\":\"0x2222222222222222222222222222222222222222\"},{\"kind\":\"send\",\"to\":\"<me>\",\"value\":5}],\"version\":1}",
-    "messageCanonical": "{\"sourceHash\":\"0x38defa70115121e33b976bd7efa1dce423ea0f70f0885500544bd00e793891c3\",\"steps\":[{\"args\":[],\"kind\":\"sign\",\"method\":\"\",\"to\":\"\",\"value\":\"0x91210a4cd8dda5cd7b9e7fa8c5863ef8bccd414d3d9ea31f624e0d6f5b97a1c5\"},{\"args\":[{\"abiType\":\"address\",\"value\":\"<me>\"},{\"abiType\":\"uint256\",\"value\":\"<amount:tip>\"}],\"kind\":\"call\",\"method\":\"transfer(address,uint256)\",\"to\":\"0x2222222222222222222222222222222222222222\",\"value\":\"0\"},{\"args\":[],\"kind\":\"send\",\"method\":\"\",\"to\":\"<me>\",\"value\":\"5\"}]}"
+    "messageCanonical": "{\"sourceHash\":\"0x38defa70115121e33b976bd7efa1dce423ea0f70f0885500544bd00e793891c3\",\"steps\":[{\"args\":[],\"chainId\":0,\"kind\":\"sign\",\"method\":\"\",\"to\":\"\",\"value\":\"0x91210a4cd8dda5cd7b9e7fa8c5863ef8bccd414d3d9ea31f624e0d6f5b97a1c5\"},{\"args\":[{\"abiType\":\"address\",\"value\":\"<me>\"},{\"abiType\":\"uint256\",\"value\":\"<amount:tip>\"}],\"chainId\":0,\"kind\":\"call\",\"method\":\"transfer(address,uint256)\",\"to\":\"0x2222222222222222222222222222222222222222\",\"value\":\"0\"},{\"args\":[],\"chainId\":0,\"kind\":\"send\",\"method\":\"\",\"to\":\"<me>\",\"value\":\"5\"}]}"
   },
   {
     "name": "bytes-decoded-against-registry",
@@ -57,7 +57,7 @@
       }
     ],
     "inflatedCanonical": "{\"format\":\"GKE1-I\",\"sourceHash\":\"0x5df8ac872cac6d448217885a6009c3d2317beb16a6dedd156188eac617cbccad\",\"steps\":[{\"args\":[{\"type\":\"address spender\",\"value\":\"0xABaBaBaBABabABabAbAbABAbABabababaBaBABaB\"},{\"type\":\"uint256 value\",\"value\":\"9\"}],\"kind\":\"call\",\"method\":\"approve(address,uint256)\",\"selector\":\"0x095ea7b3\",\"to\":\"0x2222222222222222222222222222222222222222\"}],\"version\":1}",
-    "messageCanonical": "{\"sourceHash\":\"0x5df8ac872cac6d448217885a6009c3d2317beb16a6dedd156188eac617cbccad\",\"steps\":[{\"args\":[{\"abiType\":\"address spender\",\"value\":\"0xABaBaBaBABabABabAbAbABAbABabababaBaBABaB\"},{\"abiType\":\"uint256 value\",\"value\":\"9\"}],\"kind\":\"call\",\"method\":\"approve(address,uint256)\",\"to\":\"0x2222222222222222222222222222222222222222\",\"value\":\"0\"}]}"
+    "messageCanonical": "{\"sourceHash\":\"0x5df8ac872cac6d448217885a6009c3d2317beb16a6dedd156188eac617cbccad\",\"steps\":[{\"args\":[{\"abiType\":\"address spender\",\"value\":\"0xABaBaBaBABabABabAbAbABAbABabababaBaBABaB\"},{\"abiType\":\"uint256 value\",\"value\":\"9\"}],\"chainId\":0,\"kind\":\"call\",\"method\":\"approve(address,uint256)\",\"to\":\"0x2222222222222222222222222222222222222222\",\"value\":\"0\"}]}"
   },
   {
     "name": "call-with-value",
@@ -75,6 +75,6 @@
       }
     ],
     "inflatedCanonical": "{\"format\":\"GKE1-I\",\"sourceHash\":\"0x9089f409e9f16a2d8680aad8de34ceec02122b25f3d8ccd5135a185a54b1a985\",\"steps\":[{\"args\":[{\"type\":\"bytes\",\"value\":\"0xdeadbeef\"}],\"kind\":\"call\",\"method\":\"runBatch(bytes)\",\"selector\":\"0x44b7263c\",\"to\":\"0x1111111111111111111111111111111111111111\",\"value\":7}],\"version\":1}",
-    "messageCanonical": "{\"sourceHash\":\"0x9089f409e9f16a2d8680aad8de34ceec02122b25f3d8ccd5135a185a54b1a985\",\"steps\":[{\"args\":[{\"abiType\":\"bytes\",\"value\":\"0xdeadbeef\"}],\"kind\":\"call\",\"method\":\"runBatch(bytes)\",\"to\":\"0x1111111111111111111111111111111111111111\",\"value\":\"7\"}]}"
+    "messageCanonical": "{\"sourceHash\":\"0x9089f409e9f16a2d8680aad8de34ceec02122b25f3d8ccd5135a185a54b1a985\",\"steps\":[{\"args\":[{\"abiType\":\"bytes\",\"value\":\"0xdeadbeef\"}],\"chainId\":0,\"kind\":\"call\",\"method\":\"runBatch(bytes)\",\"to\":\"0x1111111111111111111111111111111111111111\",\"value\":\"7\"}]}"
   }
 ]

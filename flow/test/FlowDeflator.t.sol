@@ -40,6 +40,7 @@ contract FlowDeflatorTest is Test {
             to: vm.toString(vm.parseJsonAddress(json, ".token")),
             method: "transfer(address,uint256)",
             value: "0",
+            chainId: 0,
             args: _args2(vm.parseJsonAddress(json, ".bob"), "7")
         });
         steps[1] = FlowDeflator.InflatedStep({
@@ -47,10 +48,11 @@ contract FlowDeflatorTest is Test {
             to: vm.toString(vm.parseJsonAddress(json, ".vault")),
             method: "runBatch(bytes)",
             value: "0",
+            chainId: 0,
             args: _args1("bytes", "0xdeadbeef")
         });
-        steps[2] = FlowDeflator.InflatedStep({kind: "send", to: vm.toString(vm.parseJsonAddress(json, ".bob")), method: "", value: "5", args: new FlowDeflator.InflatedArg[](0)});
-        steps[3] = FlowDeflator.InflatedStep({kind: "sign", to: "", method: "", value: vm.toString(abi.decode(vm.parseJson(json, ".steps[3].value"), (bytes32))), args: new FlowDeflator.InflatedArg[](0)});
+        steps[2] = FlowDeflator.InflatedStep({kind: "send", to: vm.toString(vm.parseJsonAddress(json, ".bob")), method: "", value: "5", chainId: 0, args: new FlowDeflator.InflatedArg[](0)});
+        steps[3] = FlowDeflator.InflatedStep({kind: "sign", to: "", method: "", value: vm.toString(abi.decode(vm.parseJson(json, ".steps[3].value"), (bytes32))), chainId: 0, args: new FlowDeflator.InflatedArg[](0)});
         digest = abi.decode(vm.parseJson(json, ".digest"), (bytes32));
     }
 
@@ -131,7 +133,7 @@ contract FlowDeflatorTest is Test {
 
     function test_me_placeholder_resolves_to_signer() public view {
         FlowDeflator.InflatedStep[] memory steps = new FlowDeflator.InflatedStep[](1);
-        steps[0] = FlowDeflator.InflatedStep({kind: "send", to: "<me>", method: "", value: "1", args: new FlowDeflator.InflatedArg[](0)});
+        steps[0] = FlowDeflator.InflatedStep({kind: "send", to: "<me>", method: "", value: "1", chainId: 0, args: new FlowDeflator.InflatedArg[](0)});
         (address[] memory tos,,) = deflator.deflate(steps, DEPLOYER);
         assertEq(tos[0], DEPLOYER);
     }
@@ -143,9 +145,27 @@ contract FlowDeflatorTest is Test {
             to: vm.toString(address(token)),
             method: "transfer(address,uint256)",
             value: "0",
+            chainId: 0,
             args: _args2(address(0x1), "<amount:tip>")
         });
         vm.expectRevert(abi.encodeWithSelector(FlowDeflator.PlaceholderNotBindable.selector, "<amount:tip>"));
         deflator.deflate(steps, DEPLOYER);
+    }
+}
+
+contract SegmentFilterTest is Test {
+    function test_foreign_chain_steps_are_skipped() public {
+        FlowDeflator deflator = new FlowDeflator();
+        FlowDeflator.InflatedStep[] memory steps = new FlowDeflator.InflatedStep[](2);
+        steps[0] = FlowDeflator.InflatedStep({
+            kind: "send", to: "0x3333333333333333333333333333333333333333", method: "", value: "5", chainId: 8453, args: new FlowDeflator.InflatedArg[](0)
+        });
+        steps[1] = FlowDeflator.InflatedStep({
+            kind: "send", to: "0x3333333333333333333333333333333333333333", method: "", value: "7", chainId: 31337, args: new FlowDeflator.InflatedArg[](0)
+        });
+        (address[] memory tos,, uint256[] memory values) = deflator.deflate(steps, address(this));
+        assertEq(values[0], 0, "foreign-chain step skipped");
+        assertEq(tos[0], address(0));
+        assertEq(values[1], 7, "this chain's step deflated");
     }
 }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Interface } from "ethers";
-import { resolveFlow, executeFlow } from "@gkgo/contract-api";
+import { resolveFlow, executeFlow, subEnvelopes } from "@gkgo/contract-api";
 
 const ME = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const TOKEN = "0x2222222222222222222222222222222222222222";
@@ -145,4 +145,20 @@ test("multi-host without a chain anywhere errors loudly", async () => {
   const flow = [{ kind: "send", to: ME, value: 1n }];
   const gen = executeFlow(flow, { me: ME }, {});
   await assert.rejects(gen.next(), /no chain/);
+});
+
+test("subEnvelopes: one domain per chain, same message everywhere", async () => {
+  const { inflateFlow } = await import("@gkgo/flow-encoding/inflate");
+  const flow = inflateFlow([
+    { kind: "call", chain: 1, to: TOKEN, data: { $abi: "transfer(address,uint256)", args: [ME, 7n] } },
+    { kind: "call", chain: 8453, to: TOKEN, data: { $abi: "transfer(address,uint256)", args: [ME, 7n] } },
+  ]);
+  const DEFLATOR = "0x4444444444444444444444444444444444444444";
+  const envs = subEnvelopes(flow, DEFLATOR);
+  assert.equal(envs.length, 2);
+  assert.deepEqual(envs.map((e) => envs.indexOf(e) >= 0 && e.chainId), [1, 8453]);
+  assert.equal(envs[0].domain.chainId, 1);
+  assert.equal(envs[1].domain.chainId, 8453);
+  assert.equal(envs[0].domain.verifyingContract, DEFLATOR);
+  assert.deepEqual(envs[0].message, envs[1].message, "one reviewed document");
 });

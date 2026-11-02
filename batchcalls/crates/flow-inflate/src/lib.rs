@@ -319,6 +319,7 @@ pub fn inflate_flow(flow: &Value) -> Result<Value, String> {
                 o.insert("kind".into(), "send".into());
                 o.insert("to".into(), step["to"].clone());
                 o.insert("value".into(), step["value"].clone());
+                if let Some(c) = step.get("chain") { o.insert("chainId".into(), c.clone()); }
             }
             "sign" => {
                 let td = step["data"].get("$712").ok_or_else(|| {
@@ -326,6 +327,7 @@ pub fn inflate_flow(flow: &Value) -> Result<Value, String> {
                 })?;
                 o.insert("kind".into(), "sign".into());
                 o.insert("typedData".into(), td.clone());
+                if let Some(c) = step.get("chain") { o.insert("chainId".into(), c.clone()); }
             }
             "call" => {
                 let d = inflate_data(&step["data"], &format!("{path}.data"))?;
@@ -338,6 +340,33 @@ pub fn inflate_flow(flow: &Value) -> Result<Value, String> {
                 if let Some(v) = step.get("value") {
                     o.insert("value".into(), v.clone());
                 }
+                if let Some(c) = step.get("chain") { o.insert("chainId".into(), c.clone()); }
+            }
+            "await" => {
+                let ev = &step["event"];
+                o.insert("kind".into(), "await".into());
+                o.insert("emitter".into(), ev["emitter"].clone());
+                o.insert("topic0".into(), ev["topic0"].clone());
+                let args: Vec<Value> = ev
+                    .get("match")
+                    .and_then(Value::as_object)
+                    .map(|m| {
+                        let mut pairs: Vec<(&String, &Value)> = m.iter().collect();
+                        pairs.sort_by(|a, b| a.0.cmp(b.0));
+                        pairs
+                            .into_iter()
+                            .map(|(k, v)| {
+                                let mut ao = Map::new();
+                                ao.insert("type".into(), Value::String(k.clone()));
+                                ao.insert("value".into(), v.clone());
+                                Value::Object(ao)
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                o.insert("args".into(), Value::Array(args));
+                if let Some(t) = step.get("timeout") { o.insert("timeout".into(), t.clone()); }
+                if let Some(c) = step.get("chain") { o.insert("chainId".into(), c.clone()); }
             }
             other => return Err(err(&path, &format!("unknown step kind {other}"))),
         }
@@ -366,6 +395,7 @@ pub fn inflated_flow_message(inflated: &Value) -> Value {
         .map(|s| {
             let kind = s["kind"].as_str().unwrap();
             let mut o = Map::new();
+            let chain_id = s.get("chainId").and_then(Value::as_u64).unwrap_or(0);
             match kind {
                 "call" => {
                     o.insert("kind".into(), "call".into());
@@ -375,6 +405,7 @@ pub fn inflated_flow_message(inflated: &Value) -> Value {
                         "value".into(),
                         s.get("value").map(|v| strv(v)).unwrap_or_else(|| "0".into()).into(),
                     );
+                    o.insert("chainId".into(), Value::from(chain_id));
                     let args = s["args"]
                         .as_array()
                         .unwrap()
@@ -393,7 +424,30 @@ pub fn inflated_flow_message(inflated: &Value) -> Value {
                     o.insert("to".into(), strv(&s["to"]).into());
                     o.insert("method".into(), "".into());
                     o.insert("value".into(), strv(&s["value"]).into());
+                    o.insert("chainId".into(), Value::from(chain_id));
                     o.insert("args".into(), Value::Array(vec![]));
+                }
+                "await" => {
+                    o.insert("kind".into(), "await".into());
+                    o.insert("to".into(), strv(&s["emitter"]).into());
+                    o.insert("method".into(), s["topic0"].clone());
+                    o.insert(
+                        "value".into(),
+                        s.get("timeout").map(|v| strv(v)).unwrap_or_default().into(),
+                    );
+                    o.insert("chainId".into(), Value::from(chain_id));
+                    let args = s["args"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|a| {
+                            let mut ao = Map::new();
+                            ao.insert("abiType".into(), a["type"].clone());
+                            ao.insert("value".into(), strv(&a["value"]).into());
+                            Value::Object(ao)
+                        })
+                        .collect();
+                    o.insert("args".into(), Value::Array(args));
                 }
                 _ => {
                     let h = format!(
@@ -404,6 +458,7 @@ pub fn inflated_flow_message(inflated: &Value) -> Value {
                     o.insert("to".into(), "".into());
                     o.insert("method".into(), "".into());
                     o.insert("value".into(), h.into());
+                    o.insert("chainId".into(), Value::from(chain_id));
                     o.insert("args".into(), Value::Array(vec![]));
                 }
             }
@@ -551,13 +606,29 @@ fn encode_dynamic_tail(ty: &str, val: &Value) -> Result<Vec<u8>, String> {
 
 /// Deflate inflated steps (JSON, from `inflate_flow`) into raw calls.
 /// `me` binds the `<me>` placeholder (the verified signer on-chain).
+/// Legacy single-chain form: no chain filtering.
 pub fn deflate_steps(steps: &[Value], me: &str) -> Result<Vec<Option<DeflatedCall>>, String> {
+    deflate_steps_for_chain(steps, 0, me)
+}
+
+/// Chain-filtered deflate: steps whose chainId is neither 0 nor `chain`
+/// are skipped (None) — the per-chain segment execution rule.
+pub fn deflate_steps_for_chain(
+    steps: &[Value],
+    chain: u64,
+    me: &str,
+) -> Result<Vec<Option<DeflatedCall>>, String> {
     let mut out = vec![];
     for (i, s) in steps.iter().enumerate() {
         let path = format!("steps[{i}]");
         let kind = s["kind"].as_str().ok_or_else(|| format!("{path}: missing kind"))?;
+        let step_chain = s.get("chainId").and_then(Value::as_u64).unwrap_or(0);
+        if step_chain != 0 && chain != 0 && step_chain != chain {
+            out.push(None);
+            continue;
+        }
         match kind {
-            "sign" => out.push(None),
+            "sign" | "await" => out.push(None),
             "send" => {
                 let to = str_of(&s["to"]);
                 let to = if to == "<me>" { me.to_string() } else { to };
@@ -630,5 +701,25 @@ mod deflate_tests {
         let steps = serde_json::json!([{"kind":"call","to":"0x2222222222222222222222222222222222222222","method":"transfer(address,uint256)","value":"0","args":[{"type":"address","value":"0x3333333333333333333333333333333333333333"},{"type":"uint256","value":"<amount:tip>"}]}]);
         let e = deflate_steps(steps.as_array().unwrap(), "0x0").unwrap_err();
         assert!(e.contains("PlaceholderNotBindable"), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod chain_filter_tests {
+    use super::*;
+
+    #[test]
+    fn foreign_chain_steps_are_skipped() {
+        let steps = serde_json::json!([
+            {"kind":"send","to":"0x3333333333333333333333333333333333333333","value":"5","chainId":8453},
+            {"kind":"send","to":"0x3333333333333333333333333333333333333333","value":"7","chainId":31337}
+        ]);
+        let arr = steps.as_array().unwrap();
+        let got = deflate_steps_for_chain(arr, 31337, "0x0").unwrap();
+        assert!(got[0].is_none(), "base step skipped on 31337");
+        assert_eq!(got[1].as_ref().unwrap().value, "7");
+        // chain 0 = no filtering
+        let all = deflate_steps(arr, "0x0").unwrap();
+        assert!(all[0].is_some() && all[1].is_some());
     }
 }

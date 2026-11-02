@@ -13,6 +13,12 @@ import {
   type Flow,
   type FlowExpr,
 } from "@gkgo/flow-encoding";
+import {
+  subEnvelopeChains,
+  inflatedFlowMessage,
+  INFLATED_FLOW_TYPES,
+  type InflatedFlow,
+} from "@gkgo/flow-encoding/inflate";
 import type { Address, Hex } from "./types.js";
 
 export interface FlowSubstitution {
@@ -339,4 +345,36 @@ export async function* executeFlow(
     }
   }
   return results;
+}
+
+/** One per-chain signing envelope: same message, per-chain domain. */
+export interface SubEnvelope {
+  chainId: number;
+  domain: { name: string; version: string; chainId: number; verifyingContract: Address };
+  types: typeof INFLATED_FLOW_TYPES;
+  message: ReturnType<typeof inflatedFlowMessage>;
+}
+
+/**
+ * The per-chain sub-envelopes for an inflated flow (712 domains bind
+ * chainId, so each chain's deflator verifies its own signature over the
+ * SAME full-document message — reviewed once, bound everywhere).
+ * `deflators` maps chain → that chain's FlowDeflator address (a single
+ * address covers the common CREATE2-same-address-everywhere deployment).
+ */
+export function subEnvelopes(
+  inflated: InflatedFlow,
+  deflators: Record<number, Address> | Address,
+): SubEnvelope[] {
+  const message = inflatedFlowMessage(inflated);
+  return subEnvelopeChains(inflated).map((chainId) => {
+    const verifyingContract = typeof deflators === "string" ? deflators : deflators[chainId];
+    if (!verifyingContract) throw new Error(`no deflator address for chain ${chainId}`);
+    return {
+      chainId,
+      domain: { name: "GKE1-I InflatedFlow", version: "1", chainId, verifyingContract },
+      types: INFLATED_FLOW_TYPES,
+      message,
+    };
+  });
 }
