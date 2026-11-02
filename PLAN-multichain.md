@@ -1,6 +1,6 @@
 # Multi-chain flows (GKE1-MC): contract-api + encoding support
 
-Status: DRAFT v1 (2026-11-01). Extends PLAN-flow-encoding.md (implemented,
+Status: IMPLEMENTED v1 (2026-11-01). Extends PLAN-flow-encoding.md (implemented,
 F-1..F-7). Nothing here is implemented yet.
 
 ## Purpose
@@ -157,14 +157,14 @@ verification must accept the wrapper hash:
   `<step:N.tx>` placeholder, cross-chain sig-consumption validation.
 - [x] **M-2** contract-api: multi-host `executeFlow`, await polling,
   segment receipts, partial-completion reporting.
-- [ ] **M-3** wallitify display: chain-grouped steps, multi-chain banner,
+- [x] **M-3** wallitify display: chain-grouped steps, multi-chain banner,
   await rendering.
 - [x] **M-4** GKE1-I v2 envelope (`chainId` per step) + per-chain
   sub-envelope signing in the interpreter + deflator segment filtering;
   three-language vectors updated.
 - [x] **M-5** `findDonationInReceipt` in contract-api + qrly interop
   vectors (wrapper-hash acceptance).
-- [ ] **M-6** examples as tested fixtures: the bridge+swap flow drives a
+- [x] **M-6** examples as tested fixtures: the bridge+swap flow drives a
   two-anvil test (mainnet-fork-ish sim: two local chains, mock bridge
   relaying between them).
 
