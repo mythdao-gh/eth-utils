@@ -30,5 +30,5 @@ export {
 export type { SmartWalletDeps, WalletExecutor } from "./smart-wallet.js";
 export * from "./signers.js";
 export * from "./auth.js";
-export { resolveFlow, executeFlow } from "./flow.js";
-export type { FlowSubstitution, FlowHost, FlowEvent, ResolvedStep } from "./flow.js";
+export { resolveFlow, executeFlow, FlowExecutionError } from "./flow.js";
+export type { FlowSubstitution, FlowHost, FlowHosts, ExecuteOptions, FlowEvent, ResolvedStep } from "./flow.js";

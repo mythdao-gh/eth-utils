@@ -88,3 +88,61 @@ test("placeholder embedded in a 712 domain is caught post-substitution", () => {
   }];
   assert.throws(() => resolveFlow(flow, { me: ME }), /survived substitution/);
 });
+
+/* ------------------------- M-2: multi-chain ------------------------- */
+
+const FILL_TOPIC = "0x" + "ab".repeat(32);
+
+test("multi-chain: per-chain hosts, await polling, <step:N.tx> matching", async () => {
+  const seen = { 1: [], 8453: [] };
+  let polls = 0;
+  const mkHost = (c) => ({
+    async sendTransaction(tx) { seen[c].push(tx); return "0x" + String(c).padStart(2, "0").repeat(32); },
+    async signTypedData() { return "0x1234abcd"; },
+    async getLogs(filter) {
+      polls++;
+      // the awaited event references step 0's tx hash via topic1
+      assert.equal(filter.topics[0], FILL_TOPIC);
+      assert.equal(filter.topics[1], "0x" + "01".repeat(32));
+      polls++;
+      return polls < 3 ? [] : [{ transactionHash: "0x" + "cd".repeat(32) }];
+    },
+  });
+  const flow = [
+    { kind: "call", chain: 1, to: TOKEN, data: { $abi: "transfer(address,uint256)", args: [ME, 7n] } },
+    { kind: "await", chain: 8453, event: { emitter: TOKEN, topic0: FILL_TOPIC, match: { topic1: "<step:0.tx>" } }, timeout: 30 },
+    { kind: "call", to: TOKEN, data: { $abi: "approve(address,uint256)", args: [ME, 1n] } }, // inherits chain 8453
+  ];
+  const events = [];
+  const gen = executeFlow(flow, { me: ME }, { 1: mkHost(1), 8453: mkHost(8453) }, { pollIntervalMs: 1 });
+  let r = await gen.next();
+  while (!r.done) { events.push(r.value); r = await gen.next(); }
+  const results = r.value;
+  assert.equal(seen[1].length, 1);
+  assert.equal(seen[8453].length, 1);
+  assert.equal(results[1], "0x" + "cd".repeat(32));
+  assert.ok(events.some((e) => e.type === "awaiting" && e.chain === 8453));
+  assert.ok(events.some((e) => e.type === "awaited"));
+});
+
+test("await timeout throws FlowExecutionError with partial results", async () => {
+  const host1 = { async sendTransaction() { return "0x" + "11".repeat(32); }, async signTypedData() { return "0x12"; } };
+  const host2 = { ...host1, async getLogs() { return []; } };
+  const flow = [
+    { kind: "call", chain: 1, to: TOKEN, data: { $bytes: "0x" } },
+    { kind: "await", chain: 8453, event: { emitter: TOKEN, topic0: FILL_TOPIC }, timeout: 1 },
+  ];
+  const gen = executeFlow(flow, { me: ME }, { 1: host1, 8453: host2 }, { pollIntervalMs: 5 });
+  await assert.rejects(async () => { for await (const _ of gen) void _; }, (e) => {
+    assert.equal(e.name, "FlowExecutionError");
+    assert.equal(e.index, 1);
+    assert.equal(e.results.length, 1, "partial results preserved");
+    return true;
+  });
+});
+
+test("multi-host without a chain anywhere errors loudly", async () => {
+  const flow = [{ kind: "send", to: ME, value: 1n }];
+  const gen = executeFlow(flow, { me: ME }, {});
+  await assert.rejects(gen.next(), /no chain/);
+});

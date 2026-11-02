@@ -153,9 +153,9 @@ verification must accept the wrapper hash:
 
 ## Milestones
 
-- [ ] **M-1** encoding: `chain` on steps, `await` step kind,
+- [x] **M-1** encoding: `chain` on steps, `await` step kind,
   `<step:N.tx>` placeholder, cross-chain sig-consumption validation.
-- [ ] **M-2** contract-api: multi-host `executeFlow`, await polling,
+- [x] **M-2** contract-api: multi-host `executeFlow`, await polling,
   segment receipts, partial-completion reporting.
 - [ ] **M-3** wallitify display: chain-grouped steps, multi-chain banner,
   await rendering.
