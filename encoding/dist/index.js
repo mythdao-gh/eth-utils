@@ -24,6 +24,7 @@
  * appears inside a $bytes blob, is a HARD ERROR — silent substitution into
  * pre-encoded bytes is a phishing vector.
  */
+import { FunctionFragment } from "ethers";
 const PLACEHOLDER_RE = /^<([a-z]+)(?::([^>]+))?>$/;
 /**
  * Parse a placeholder token. Throws on unknown placeholder kinds, malformed
@@ -151,6 +152,18 @@ export function validateFlowExpr(expr, path = "$") {
         const node = expr;
         if (typeof node.$abi !== "string" || !/^[a-zA-Z0-9_$]+\(.*\)$/.test(node.$abi)) {
             throw new Error(`${path}.$abi: must be "name(type,…)"`);
+        }
+        // ethers encodes tuple OBJECTS only when every component is named; pin
+        // that at validation so a template never reaches encode time unnamed.
+        if (node.$abi.includes("(") && !node.$abi.startsWith("constructor")) {
+            const frag = FunctionFragment.from(`function ${node.$abi}`);
+            const checkNamed = (pt) => {
+                const comps = pt.components ?? [];
+                if (pt.baseType === "tuple" && comps.some((c) => !c.name))
+                    throw new Error(`${path}.$abi: tuple components must be named (ethers object encoding)`);
+                comps.forEach(checkNamed);
+            };
+            frag.inputs.forEach(checkNamed);
         }
         if (!Array.isArray(node.args))
             throw new Error(`${path}.$abi: args must be an array`);

@@ -30,7 +30,7 @@ export function parseEncoding(value, where = "$") {
       const t = td;
       for (const k of ["domain", "types", "primaryType", "message"]) if (!(k in t)) throw new Error(`${where}.$712: missing ${k}`);
       parseMessageValues(t.message, `${where}.$712.message`);
-      return t;
+      return { $712: t };
     }
     case "$bytes": {
       const b = obj.$bytes;

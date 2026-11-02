@@ -81,8 +81,8 @@ test("struct-valued 712 message fields resolve (structural objects)", () => {
 });
 
 test("tuple args encode (arrays map to tuple components)", () => {
-  const node = { $abi: "set((address,uint256))", args: [["<me>", "<amount:tip>"]] };
-  const want = new Interface(["function set((address,uint256))"]).encodeFunctionData("set", [[ME, 7n]]);
+  const node = { $abi: "set((address who, uint256 amount))", args: [["<me>", "<amount:tip>"]] };
+  const want = new Interface(["function set((address who, uint256 amount))"]).encodeFunctionData("set", [[ME, 7n]]);
   assert.equal(encodeNode(node, CTX), want);
 });
 
@@ -108,7 +108,7 @@ const BATTERY = [
   { $abi: "transfer(address,uint256)", args: ["<me>", "<amount:tip>"] },
   { $abi: "relay(bytes,uint256)", args: ["<sig:0>", "<deadline:600>"] },
   { $abi: "multi(uint256[],bool)", args: [[1, 2, 3], true] },
-  { $abi: "set((address,uint256))", args: [["<me>", 5]] },
+  { $abi: "set((address who, uint256 amount))", args: [["<me>", 5]] },
   { $concat: [{ $bytes: "0x00" }, { $uint: "<amount:tip>" }, { $abi: "f()", args: [] }] },
   {
     $712: {
@@ -123,10 +123,7 @@ const BATTERY = [
 test("byte-identical to qrly's reference encoder", () => {
   for (const [i, node] of BATTERY.entries()) {
     const ours = encodeNode(node, CTX);
-    // reference pipeline: parseEncoding validates; encodeNode encodes the RAW node
-    // (its parseEncoding strips the $712 tag, so parse→encode is not their flow)
-    qrlyRef.parseEncoding(node);
-    const theirs = qrlyRef.encodeNode(node, QCTX);
+    const theirs = qrlyRef.encodeNode(qrlyRef.parseEncoding(node), QCTX);
     assert.equal(ours, theirs, `battery[${i}]`);
   }
 });
@@ -137,4 +134,14 @@ test("placeholder sets are in lockstep", () => {
     validateFlowExpr(ph);
     assert.ok(qrlyRef.isPlaceholder(ph), `reference accepts ${ph}`);
   }
+});
+
+test("validator pins named tuple components (ethers object encoding)", () => {
+  // unnamed tuple components: rejected at validation
+  assert.throws(
+    () => validateFlowExpr({ $abi: "set((address,uint256))", args: [["<me>", 5]] }),
+    /tuple components must be named/,
+  );
+  // named components: fine (arrays still work too)
+  validateFlowExpr({ $abi: "set((address who, uint256 amount))", args: [["<me>", 5]] });
 });

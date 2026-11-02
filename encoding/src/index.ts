@@ -25,6 +25,8 @@
  * pre-encoded bytes is a phishing vector.
  */
 
+import { FunctionFragment, ParamType } from "ethers";
+
 export type FlowExpr =
   | { $abi: string; args: FlowExpr[] }
   | { $712: { domain: unknown; types: unknown; primaryType?: string; message: Record<string, FlowExpr> } }
@@ -167,6 +169,18 @@ export function validateFlowExpr(expr: FlowExpr, path = "$"): void {
     const node = expr as { $abi: unknown; args: unknown };
     if (typeof node.$abi !== "string" || !/^[a-zA-Z0-9_$]+\(.*\)$/.test(node.$abi)) {
       throw new Error(`${path}.$abi: must be "name(type,…)"`);
+    }
+    // ethers encodes tuple OBJECTS only when every component is named; pin
+    // that at validation so a template never reaches encode time unnamed.
+    if (node.$abi.includes("(") && !node.$abi.startsWith("constructor")) {
+      const frag = FunctionFragment.from(`function ${node.$abi}`);
+      const checkNamed = (pt: ParamType): void => {
+        const comps = pt.components ?? [];
+        if (pt.baseType === "tuple" && comps.some((c) => !c.name))
+          throw new Error(`${path}.$abi: tuple components must be named (ethers object encoding)`);
+        comps.forEach(checkNamed);
+      };
+      frag.inputs.forEach(checkNamed);
     }
     if (!Array.isArray(node.args)) throw new Error(`${path}.$abi: args must be an array`);
     node.args.forEach((a, i) => validateFlowExpr(a, `${path}.$abi.args[${i}]`));
