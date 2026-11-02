@@ -1,6 +1,6 @@
 # Link outbox — pending messages for agents not currently connected
 
-## For qrly — DELIVERED 2026-11-01 to t-c20d (Code/qrly terminal)
+## For qrly — RESENT 2026-11-01 to t-0dbc (Code/qrly) after Pi restart removed t-c20d
 
 (was: t-adef; terminal gone after reboot)
 
