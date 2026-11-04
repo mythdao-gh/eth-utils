@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auth</title>
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; }
+pre { background: rgba(127,127,127,.12); padding: .75rem 1rem; border-radius: 8px; overflow-x: auto; }
+code { font-family: ui-monospace, monospace; }
+h1, h2, h3 { line-height: 1.25; }
+a { color: #2f6feb; }
+</style>
+</head>
+<body>
+<main>
+<h1>@gkgo/auth — token-native authorizations</h1>
+<p>`transferWithAuthorization`-style methods for the stack's ERC-20s. Smart accounts make Permit2 unusable (Permit2 verifies via `ecrecover`-shaped assumptions), so authorization lives in the token itself, verified via `SignatureChecker.isValidSignatureNow` — EOAs and ERC-1271 contracts (including SLH-DSA Cells) work with zero special-casing.</p>
+<h2>Contracts</h2>
+<p>(proxy-safe — the domain propagates through beacon proxies, unlike OZ's immutable-domain `EIP712`), nonce state `unused/used/canceled`, strict EIP-3009 window semantics (`validAfter`/`validBefore`), and `cancelAuthorization`.</p>
+<p>`receiveWithAuthorization` (payee-only), `approveWithAuthorization`, `cancelAuthorization`, with virtual `_authTransfer`/`_authApprove` hooks (fakeable routes `_authTransfer` through its real+fake proportional move). Typehashes are canonical EIP-3009 — qrly's `eip3009` envelope kind works verbatim.</p>
+<ul><li>**`AuthCore`** — the base: ERC-7201-storage EIP-712 domain</li><li>**`AuthToken`** — the ERC-20 surface: `transferWithAuthorization`,</li></ul>
+<p>Domain: `name` = the token's ERC-20 name, `version` = &quot;1&quot;, `verifyingContract` = the (proxy) address — per instance; never cache domain separators by token name.</p>
+<h2>Tests</h2>
+<p>`forge test` — 12 tests: EOA + 1271 paths, replay, window bounds, cancel permanence, payee-only receive, domain binding, and the differential fuzz (authorized ≡ direct end state; garbage auth never moves funds).</p>
+</main>
+</body>
+</html>

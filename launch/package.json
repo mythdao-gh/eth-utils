@@ -1,0 +1,11 @@
+{
+  "name": "@gkgo/launch",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Autonomous signer-driven stack launches: mnemonic→signer, funding (incl. swap-for-gas), forge deploy, config merge, site build, IPFS publish, governance record",
+  "exports": { ".": "./src/launch.js", "./signer": "./src/signer.js", "./fund": "./src/fund.js" },
+  "bin": { "gkgo-launch": "./src/cli.js" },
+  "scripts": { "test": "node --test tests/" },
+  "dependencies": { "ethers": "^6.17.0" },
+  "files": ["src"]
+}

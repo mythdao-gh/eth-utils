@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batchcalls</title>
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; }
+pre { background: rgba(127,127,127,.12); padding: .75rem 1rem; border-radius: 8px; overflow-x: auto; }
+code { font-family: ui-monospace, monospace; }
+h1, h2, h3 { line-height: 1.25; }
+a { color: #2f6feb; }
+</style>
+</head>
+<body>
+<main>
+<h1>batchcalls</h1>
+<p>Shared **typed batch-call generator** for this stack: one `batchops.toml` schema per contract generates four byte-agreeing artifacts — a Rust encoder/decoder (`no_std`, zkVM-guest-safe), a JS/TS encoder (zero-dep, vendored), and a Solidity decode-execute executor contract. Not a generic multicall (Multicall3 stays); this is VM-like typed batches whose point is **calldata minimality**: u8 discriminants derived stably from method signatures, packed inline operands, u16be length prefixes, and shared operands hoisted into a deduplicated prefix referenced by 1-byte indexes.</p>
+<h2>Usage</h2>
+<pre><code>
+# In a consumer repo (e.g. autolift/, markets/):
+./scripts/gen-batchops.sh          # regenerate all targets
+./scripts/gen-batchops.sh --check  # CI drift gate
+</code></pre>
+<p>Schema sketch (see `solidity/reference.batchops.toml` for the full reference):</p>
+<pre><code>
+[contract]
+name = &quot;TokenBatchRouter&quot;
+
+[batch]
+continue_mode = true          # also emit _runBatchContinue
+guards = [&quot;steelSuffix&quot;]      # + &quot;proofVerify&quot; for the IBatchVerifier path
+
+[[method]]
+name = &quot;transferMany&quot;
+handler = &quot;hook&quot;              # or &quot;snippet&quot; with inline Solidity
+guard = &quot;amount &gt; 0&quot;          # emitted as a virtual _guardTransferMany hook
+guard_steel_skippable = false # true: skip when the batch is Steel-verified
+operands = [
+  { name = &quot;token&quot;, type = &quot;address&quot;, hoist = &quot;always&quot; }, # prefix-deduped
+  { name = &quot;to&quot;, type = &quot;address&quot; },
+  { name = &quot;amount&quot;, type = &quot;uint256&quot; },
+]
+</code></pre>
+<p>Types: `address`, `bool`, `uint8…uint256`, `bytes1…bytes32`, `bytes`, `string`, `T[]` (fixed-size `T`). Hoisting: fixed-size, non-bool operands only; &gt;255 distinct values per batch is rejected by design.</p>
+<h2>Wire format (headerless)</h2>
+<pre><code>
+batch := prefix* op*            # no magic/version/mode — minimal calldata
+prefix := (u8 count ‖ value×count) per hoisted operand, schema order
+op    := u8 discriminant ‖ packed operands
+discriminant := keccak256(&quot;Contract.method(types)&quot;)[0], collisions scan forward
+</code></pre>
+<h2>Guards</h2>
+<p>consumer implements `_checkSteelCommit`; steel-skippable guards skip.</p>
+<p>ONE proof over `sha256(journal)` through an `IBatchVerifier` adapter (`solidity/src/guards/Risc0BatchVerifier.sol` ships the risc0 one), then executes.</p>
+<ul><li>**Steel**: `[program ‖ steelCommit(96B)]` via `_runBatchSteel`; the</li><li>**Proof**: `_runBatchProven(journal, proof, verifier, imageId)` verifies</li><li>**Inline**: `_guard&lt;Method&gt;` virtual hooks, always or steel-skippable.</li></ul>
+<h2>Layout</h2>
+<ul><li>`crates/batchcalls-core` — format kernel (discriminants, cursor, prefix)</li><li>`crates/batchcalls-codegen` — the generator (`batchcalls-gen` CLI)</li><li>`crates/batchcalls-steel` — guest journal builder (pending Steel checks)</li><li>`crates/batchcalls-host` — journal assembly (commit suffix, sha256 digest)</li><li>`crates/reference-batch`, `crates/reference-guarded` — reference consumers</li><li>`solidity/` — reference executors + forge tests (golden-vector gate)</li><li>`js/` — JS client golden-vector tests (`node --test`)</li><li>`vectors/` — the shared golden vectors</li></ul>
+<h2>Gates</h2>
+<p>`cargo test --workspace` · `cd solidity &amp;&amp; forge test` · `cd js &amp;&amp; node --test` · drift: regenerate and `--check`.</p>
+<h2>Consumers</h2>
+<p>hand-rolled `applyActions` opcode stream; legacy ALB1 paths stay live). Settle-flow gas is ~0.6% *under* the hand-rolled interpreter.</p>
+<ul><li>**autolift**: `ApplyCoreBatch` (generated executor replaces the</li><li>**markets**: `EventBatcher` (deposit-many/redeem in one program).</li></ul>
+</main>
+</body>
+</html>
