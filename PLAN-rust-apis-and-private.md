@@ -152,7 +152,7 @@ funding provenance mode.
 ## Milestones
 
 **Stream A (Rust):**
-- [ ] **A-1** `flow-encoding` crate: GKE1 types + validator + placeholders
+- [x] **A-1** `flow-encoding` crate: GKE1 types + validator + placeholders
   (+`chain`/`await`), encoder; differential battery vs TS encode (reuse
   the vendored qrly reference battery verbatim).
 - [ ] **A-2** `gkgo-contract-api` crate: providers/signers (Alloy),

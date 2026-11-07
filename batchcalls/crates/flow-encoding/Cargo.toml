@@ -1,0 +1,9 @@
+[package]
+name = "flow-encoding"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"
+sha3 = { workspace = true }
+flow-inflate = { path = "../flow-inflate" }

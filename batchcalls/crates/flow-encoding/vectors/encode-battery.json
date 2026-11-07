@@ -1,0 +1,286 @@
+[
+  {
+    "name": "bytes",
+    "node": {
+      "$bytes": "0xdeadbeef"
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0xdeadbeef"
+  },
+  {
+    "name": "uint-placeholder",
+    "node": {
+      "$uint": "<amount>"
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x00000000000000000000000000000000000000000000000000000000000003e8"
+  },
+  {
+    "name": "uint-literal",
+    "node": {
+      "$uint": 42
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x000000000000000000000000000000000000000000000000000000000000002a"
+  },
+  {
+    "name": "abi-transfer",
+    "node": {
+      "$abi": "transfer(address,uint256)",
+      "args": [
+        "<me>",
+        "<amount:tip>"
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0xa9059cbb000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb922660000000000000000000000000000000000000000000000000000000000000007"
+  },
+  {
+    "name": "abi-relay-sig",
+    "node": {
+      "$abi": "relay(bytes,uint256)",
+      "args": [
+        "<sig:0>",
+        "<deadline:600>"
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x5c9e3d6d0000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000064000000000000000000000000000000000000000000000000000000000000000041234abcd00000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "name": "abi-array-bool",
+    "node": {
+      "$abi": "multi(uint256[],bool)",
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        true
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x2ee8f047000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003"
+  },
+  {
+    "name": "abi-tuple",
+    "node": {
+      "$abi": "set((address who, uint256 amount))",
+      "args": [
+        [
+          "<me>",
+          5
+        ]
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0xc4070aff000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb922660000000000000000000000000000000000000000000000000000000000000005"
+  },
+  {
+    "name": "abi-tuple-object",
+    "node": {
+      "$abi": "set((address who, uint256 amount))",
+      "args": [
+        {
+          "who": "<me>",
+          "amount": 5
+        }
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0xc4070aff000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb922660000000000000000000000000000000000000000000000000000000000000005"
+  },
+  {
+    "name": "concat",
+    "node": {
+      "$concat": [
+        {
+          "$bytes": "0x00"
+        },
+        {
+          "$uint": "<amount:tip>"
+        },
+        {
+          "$abi": "f()",
+          "args": []
+        }
+      ]
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x00000000000000000000000000000000000000000000000000000000000000000726121ff0"
+  },
+  {
+    "name": "digest-712",
+    "node": {
+      "$712": {
+        "domain": {
+          "name": "App",
+          "chainId": 1
+        },
+        "types": {
+          "P": [
+            {
+              "name": "owner",
+              "type": "address"
+            },
+            {
+              "name": "v",
+              "type": "uint256"
+            }
+          ]
+        },
+        "primaryType": "P",
+        "message": {
+          "owner": "<me>",
+          "v": "<amount:tip>"
+        }
+      }
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x744eea3698c052e81ee296fa7ae218e72d2f2efcd0bc0ede847ef8beecba3138"
+  },
+  {
+    "name": "digest-712-nested-struct",
+    "node": {
+      "$712": {
+        "domain": {
+          "name": "App",
+          "chainId": 1
+        },
+        "types": {
+          "Inner": [
+            {
+              "name": "who",
+              "type": "address"
+            }
+          ],
+          "Outer": [
+            {
+              "name": "inner",
+              "type": "Inner"
+            }
+          ]
+        },
+        "primaryType": "Outer",
+        "message": {
+          "inner": {
+            "who": "<me>"
+          }
+        }
+      }
+    },
+    "ctx": {
+      "me": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "amounts": {
+        "": "1000",
+        "tip": "7"
+      },
+      "signatures": {
+        "0": "0x1234abcd"
+      },
+      "now": 1000
+    },
+    "expected": "0x949fbbabb859890425c7b57a91da4414777e77d944733274354bb57221e90adb"
+  }
+]

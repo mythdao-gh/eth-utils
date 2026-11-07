@@ -181,7 +181,16 @@ function validateFlowExpr(expr, path = "$") {
         }
         if (!Array.isArray(node.args))
             throw new Error(`${path}.$abi: args must be an array`);
-        node.args.forEach((a, i) => validateFlowExpr(a, `${path}.$abi.args[${i}]`));
+        node.args.forEach((a, i) => {
+            // plain objects are struct-valued tuple components (fields walked for
+            // malformed placeholders); $-nodes are nodes
+            if (typeof a === "object" && a !== null && !Array.isArray(a) && !Object.keys(a).some((k) => k.startsWith("$"))) {
+                validate712Value(a, `${path}.$abi.args[${i}]`);
+            }
+            else {
+                validateFlowExpr(a, `${path}.$abi.args[${i}]`);
+            }
+        });
         return;
     }
     if ("$712" in expr) {

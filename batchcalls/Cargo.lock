@@ -1026,6 +1026,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow-encoding"
+version = "0.0.1"
+dependencies = [
+ "flow-inflate",
+ "serde_json",
+ "sha3",
+]
+
+[[package]]
 name = "flow-inflate"
 version = "0.0.1"
 dependencies = [
