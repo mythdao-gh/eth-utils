@@ -205,6 +205,15 @@ Node or Rust; the worker's cloud agent framework calls it as a client.
 Keep the surface chain-aware and privacy-compatible by construction —
 it's the same steps, not a new subsystem. (Added to P-4's scope.)
 
+**Supersedes the worker's hand-rolled path**: gkgoat-worker currently
+funds via frontend/shared/paid/funding.ts (Uniswap V3 SwapRouter02 +
+QuoterV2 builders, CCTP depositForBurn/receiveMessage + attestation
+polling) and src/paid/autofund.ts. The SwapProvider interface must
+therefore cover: UniV2 exact-in, UniV3 SwapRouter02 (+QuoterV2 quoting),
+CCTP bridge-mint (with attestation polling as an await step), and the
+private rail. When fundForX402 ships, the worker retires its path onto
+it; until then the worker path stays functional (doc-marked, not frozen).
+
 ## Deployment UX note
 
 Deployments become single-auth (one passkey prompt, everything happens)

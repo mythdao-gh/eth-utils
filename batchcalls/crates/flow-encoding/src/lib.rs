@@ -719,6 +719,27 @@ pub fn encode_node(node: &Value, ctx: &EncodingContext) -> Result<String, String
     Ok(format!("0x{}", hex(&out)))
 }
 
+/// EIP-712 typed-data digest over concrete values (placeholders error).
+pub fn typed_data_hash(
+    domain: &Value,
+    types: &Map<String, Value>,
+    primary_type: &str,
+    message: &Value,
+) -> Result<[u8; 32], String> {
+    let ctx = EncodingContext {
+        me: String::new(),
+        amounts: Map::new(),
+        signatures: Map::new(),
+        now: 0,
+    };
+    let sh = hash_struct(primary_type, message, types, &ctx)?;
+    let ds = domain_separator(domain, &ctx)?;
+    let mut full = vec![0x19, 0x01];
+    full.extend(ds);
+    full.extend(sh);
+    Ok(keccak256(&full))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
