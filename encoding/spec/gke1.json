@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "name": "GKE1",
+  "title": "Generic Koan Encoding 1 — flow encoding format",
+  "description": "JSON-tagged recursive encoding for contract calls, signatures, and bytecode composition, with bounded placeholder substitution. Canonical spec vendored across implementations: qrly lib/wallet/encoding.ts (reference encoder/validator), eth utils/encoding (validator + encode), eth batchcalls/crates/flow-encoding (Rust codec). Version bumps require coordinated updates to ALL implementations.",
+
+  "nodes": {
+    "$abi": {
+      "kind": "call-encoding",
+      "siblings": ["args"],
+      "description": "ABI-encode a function call. $abi is a Solidity signature; args is a placeholder-capable array.",
+      "signature": "bare or tuple-bearing function signature, e.g. transfer(address,uint256) or f((address who, uint256 amount))",
+      "rules": [
+        "tuple components MUST be named (ethers object encoding) — except constructor(...) signatures, which are exempt (bytecode-composition use)",
+        "args entries may be scalars, nested nodes, or struct objects (tuple components)"
+      ]
+    },
+    "$712": {
+      "kind": "typed-data-digest",
+      "siblings": [],
+      "description": "EIP-712 digest of a typed-data structure. Fields: domain, types, primaryType, message.",
+      "required": ["domain", "types", "primaryType", "message"],
+      "rules": [
+        "message values may contain placeholders as WHOLE values, including nested struct objects ({inner:{who:\"<me>\"}})"
+      ]
+    },
+    "$bytes": {
+      "kind": "terminal",
+      "siblings": [],
+      "description": "Pre-encoded hex bytes. OPAQUE to the validator.",
+      "rules": [
+        "must match ^0x(?:[0-9a-fA-F]{2})*$",
+        "placeholders are FORBIDDEN (the bytes are opaque; hex-encoded markers are undetectable, so the whole defense is the ban)"
+      ]
+    },
+    "$concat": {
+      "kind": "composition",
+      "siblings": [],
+      "description": "Concatenate child nodes' encoded bytes. Children must be nodes."
+    },
+    "$uint": {
+      "kind": "integer-word",
+      "siblings": [],
+      "description": "ABI uint256 word (32-byte). Value may be a scalar or placeholder."
+    }
+  },
+
+  "nodeRules": [
+    "a node must have exactly one $-tag",
+    "unknown node tags are errors, not data",
+    "unknown sibling keys on a node are errors",
+    "arrays are valid $abi arg values and $712 message values, recursing"
+  ],
+
+  "placeholders": {
+    "me": {
+      "pattern": "<me>",
+      "meaning": "the connected wallet address",
+      "resolvesTo": "address"
+    },
+    "amount": {
+      "pattern": "<amount[:label]>",
+      "meaning": "viewer/user-customizable amount (decimal string), keyed by optional label; bare <amount> uses label \"\"",
+      "resolvesTo": "decimal string"
+    },
+    "sig": {
+      "pattern": "<sig:N>",
+      "meaning": "the signature produced by step N, as bytes",
+      "resolvesTo": "bytes",
+      "referenceRules": [
+        "backward references only: N MUST be an earlier step index",
+        "the referenced step MUST be a sign step"
+      ]
+    },
+    "deadline": {
+      "pattern": "<deadline:SECONDS>",
+      "meaning": "unix timestamp SECONDS after signing time",
+      "resolvesTo": "integer seconds"
+    },
+    "nonce": {
+      "pattern": "<nonce:bytes32>",
+      "meaning": "fresh random bytes32 per resolution (3009-style nonces)",
+      "resolvesTo": "bytes32",
+      "rules": [
+        "resolves FRESH per resolution — flows needing the same nonce twice must sign once and reference <sig:N>"
+      ]
+    },
+    "stepTx": {
+      "pattern": "<step:N.tx>",
+      "meaning": "the transaction hash produced by step N",
+      "resolvesTo": "bytes32 tx hash",
+      "referenceRules": [
+        "backward references only: N MUST be an earlier step index",
+        "the referenced step MUST be a tx-producing step (send/call), not a sign step"
+      ]
+    }
+  },
+
+  "placeholderRules": [
+    "a placeholder must BE the whole value, never part of a larger string (anti-phishing)",
+    "unknown placeholder kinds are errors, not data",
+    "malformed placeholder-looking strings (match /<[^>]*>/ but not a known placeholder) are errors",
+    "placeholders are FORBIDDEN inside $bytes (opaque pre-encoded data)",
+    "hex-encoded placeholder markers are undetectable by design — the $bytes ban is the whole defense, there is no deeper scan"
+  ],
+
+  "canonicalJson": {
+    "purpose": "host-language-independent hashing (canonicalHash, sourceHash, templatesHash merkle leaves)",
+    "integerRule": "integers in [-(2^53-1), 2^53-1] serialize as bare JSON numbers; outside that range as decimal strings (quoted). This must hold in EVERY host language — do not rely on native number serialization.",
+    "keyRule": "object keys sorted lexicographically (byte order of UTF-8), recursively",
+    "noWhitespace": true,
+    "rationale": "2^53-1 is the largest integer exactly representable in both f64 (JS) and i64 (Rust/others); the string escape above it keeps big-integer domains (uint256 amounts etc.) canonical without a bigint type in every host.",
+    "example": {
+      "input": { "b": 5, "a": { "big": "9007199254740993" }, "small": 5 },
+      "output": "{\"a\":{\"big\":\"9007199254740993\"},\"b\":5,\"small\":5}"
+    }
+  },
+
+  "multiChain": {
+    "stepChain": {
+      "field": "chain",
+      "type": "positive integer (chainId) or absent",
+      "semantics": "absent = 0 = \"this chain\" — valid only in single-chain envelopes"
+    },
+    "awaitStep": {
+      "kind": "await",
+      "fields": ["emitter", "topic0", "match", "timeout"],
+      "description": "wait for an event on a chain, matched against prior steps' tx hashes via <step:N.tx>",
+      "matchConvention": "topic1 = <step:N.tx> of the source deposit"
+    },
+    "sigConsumptionRule": "cross-chain signature consumption is REJECTED when the consuming EIP-712 domain's chainId differs from the consuming step's chain",
+    "inflationScopingRule": "if ANY executable step has an explicit chain, ALL executable steps must — chainless (0) is allowed only in single-chain envelopes"
+  },
+
+  "outOfScope": [
+    "EIP-3009 type details (validAfter/validBefore semantics, nonce states, cancelAuthorization) — those live in the auth token library's domain, not the format spec",
+    "relay/execution topology (who submits which leg) — the format describes the encoding, not the relayer",
+    "gas estimation and fee strategy"
+  ]
+}

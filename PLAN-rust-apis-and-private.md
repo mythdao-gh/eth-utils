@@ -188,5 +188,27 @@ languages and one shared two-anvil run driven from each.
 3. `UniV2Router` quote realism: V2 `swapExactTokensForETH` needs the
    router to exist on the target chain — do we spec a router
    allowlist per chain in launch.spec? (Lean: yes, `spec.routers[chainId]`.)
-4. Whether the sidecar is shared with gkgoat-worker's daemon — discuss
-   with that agent when it resurfaces.
+4. ~~Whether the sidecar is shared with gkgoat-worker's daemon~~
+   RESOLVED (2026-11-02): the sidecar is OWNED HERE (utils/gkgo-private-rail)
+   and merely CONSUMED by gkgoat-worker — this repo is the authoritative
+   home of everything decentralized. Worker priority is deployments and
+   its switch to the cloud agent framework.
+
+## x402 funding surface (worker/cloud-agent consumer)
+
+The swap/funding system doubles as an **x402 funding API**: cloud agents
+paying for metered APIs (x402) get funded through the same
+`SwapProvider`/flow machinery. `gkgo-launch`/`gkgo-contract-api` exposes
+`fundForX402(agentWallet, target, amount)` → a GKE1 flow
+(acquire/swap/bridge/shield → payment), reviewable and drivable from
+Node or Rust; the worker's cloud agent framework calls it as a client.
+Keep the surface chain-aware and privacy-compatible by construction —
+it's the same steps, not a new subsystem. (Added to P-4's scope.)
+
+## Deployment UX note
+
+Deployments become single-auth (one passkey prompt, everything happens)
+rather than a wizard — coordinate so the launcher's autonomous path and
+the single-auth path share the spec driver; an already-run deployment
+(approved, possibly dry) must be picked up idempotently by the launcher
+(existing config/launch records are adopted, not re-deployed blindly).
