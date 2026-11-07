@@ -155,9 +155,8 @@ funding provenance mode.
 - [x] **A-1** `flow-encoding` crate: GKE1 types + validator + placeholders
   (+`chain`/`await`), encoder; differential battery vs TS encode (reuse
   the vendored qrly reference battery verbatim).
-- [ ] **A-2** `gkgo-contract-api` crate: providers/signers (Alloy),
-  Direct + Multicall3 contexts, CREATE2 vectors, receipts vector, 712
-  auth digest pin.
+- [x] **A-2** `gkgo-contract-api` crate: (pure core + parity vectors; alloy-provider contexts moved to A-3,
+  keeping the crate dependency-light).
 - [ ] **A-3** flow interpreter in Rust (multi-host, await polling) using
   A-1's types; the M-6 two-anvil fixture driven by the RUST interpreter
   against the same flows.

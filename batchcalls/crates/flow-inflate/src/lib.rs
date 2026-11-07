@@ -228,9 +228,7 @@ fn err(path: &str, msg: &str) -> String {
     format!("{path}: {msg}")
 }
 
-fn is_placeholder_str(s: &str) -> bool {
-    s.starts_with('<') && s.ends_with('>') && s.len() > 2
-}
+
 
 fn str_of(v: &Value) -> String {
     match v {

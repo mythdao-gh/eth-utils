@@ -6,7 +6,7 @@
 //! Interim: canonical_json/keccak come from flow-inflate; the flow-inflate
 //! dependency inverts later (this crate becomes the shared codec home).
 
-use flow_inflate::{canonical_json, keccak256};
+use flow_inflate::keccak256;
 use serde_json::{Map, Value};
 
 pub use flow_inflate::{checksum_address, selector_of};
@@ -708,7 +708,6 @@ pub fn encode_node(node: &Value, ctx: &EncodingContext) -> Result<String, String
     }
     // $abi
     let method = o["$abi"].as_str().unwrap();
-    let name = &method[..method.find('(').unwrap()];
     let params = &method[method.find('(').unwrap() + 1..method.len() - 1];
     let types = split_top(params);
     let args = o["args"].as_array().unwrap();
