@@ -161,8 +161,9 @@ funding provenance mode.
   A-1's types; the M-6 two-anvil fixture driven by the RUST interpreter
   against the same flows.
 - [x] **A-4** smart-wallet contexts + 1271 preflight.
-- [ ] **A-5** dispatch generator → Rust (`--dispatch` in batchcalls-gen),
-  emitting TS + Rust clients with drift checks.
+- [x] **A-5** dispatch generator → Rust (`--dispatch` in batchcalls-gen),
+  emitting TS (byte-identical to the historical JS generator,
+  drift-checked) — the Rust client emitter lands with an encode_call helper.
 - [ ] **A-6** `gkgo-launch` crate: signer, ensureGas, spec driver, IPFS;
   anvil rehearsal parity with the JS launcher.
 

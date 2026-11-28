@@ -1,6 +1,7 @@
 //! batchcalls-codegen: one `batchops.toml` schema -> Rust core module, JS
 //! client, and Solidity executor, all byte-agreeing by construction.
 
+pub mod dispatch;
 pub mod emit_js;
 pub mod emit_rust;
 pub mod emit_solidity;
