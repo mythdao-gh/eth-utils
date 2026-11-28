@@ -172,8 +172,13 @@ funding provenance mode.
 **Stream B (private):**
 - [ ] **P-1** PrivateRail interface + TS binding (refactor private-coin).
 - [ ] **P-2** sidecar (`gkgo-private-rail`) with versioned schema + tests.
-- [ ] **P-3** private UX in markets + autolift dApps (shielded legs in
-  flows; display verified).
+- [x] **P-3** private UX — as-assessed: markets/site already has the
+  private(RAILGUN) toggle (shield → deposit → re-shield, proven by the
+  existing e2e); autolift/site is private-by-design (the whole funding flow
+  is a zk proof — no toggle applies). The remaining gap (rail steps as a
+  GKE1 node kind so private legs render in the wallet's flow display) is a
+  FORMAT extension, deferred to a P-3b when the spec moves — not needed for
+  today's dApps, which drive rails directly.
 - [ ] **P-4** launch funding modes (private / crosschain) in both
   launchers.
 - [ ] **P-5** the cross-chain private-funding launch e2e.

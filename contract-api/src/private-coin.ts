@@ -23,7 +23,7 @@
  */
 import type { Address, Hex } from "./core/types.js";
 import type { ContractCall, ExecutionQuote, ExecutionResult } from "@gkgo/contract-api";
-import { isPrivacySupported, resolveRailgunContext, type RailgunHost } from "./host-railgun.ts";
+import { isPrivacySupported, resolveRailgunContext, type RailgunHost } from "./host-railgun.js";
 
 export { isPrivacySupported };
 

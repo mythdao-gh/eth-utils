@@ -18,7 +18,11 @@
       "types": "./dist/railgun/index.d.ts",
       "default": "./dist/railgun/index.js"
     },
-    "./src/*": "./src/*"
+    "./src/*": "./src/*",
+    "./private-rail": {
+      "types": "./dist/private-rail.d.ts",
+      "default": "./dist/private-rail.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
