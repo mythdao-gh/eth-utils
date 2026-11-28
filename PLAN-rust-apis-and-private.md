@@ -157,7 +157,7 @@ funding provenance mode.
   the vendored qrly reference battery verbatim).
 - [x] **A-2** `gkgo-contract-api` crate: (pure core + parity vectors; alloy-provider contexts moved to A-3,
   keeping the crate dependency-light).
-- [ ] **A-3** flow interpreter in Rust (multi-host, await polling) using
+- [x] **A-3** flow interpreter in Rust (multi-host, await polling) using
   A-1's types; the M-6 two-anvil fixture driven by the RUST interpreter
   against the same flows.
 - [ ] **A-4** smart-wallet contexts + 1271 preflight.
