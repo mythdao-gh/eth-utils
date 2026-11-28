@@ -164,8 +164,10 @@ funding provenance mode.
 - [x] **A-5** dispatch generator → Rust (`--dispatch` in batchcalls-gen),
   emitting TS (byte-identical to the historical JS generator,
   drift-checked) — the Rust client emitter lands with an encode_call helper.
-- [ ] **A-6** `gkgo-launch` crate: signer, ensureGas, spec driver, IPFS;
-  anvil rehearsal parity with the JS launcher.
+- [x] **A-6** `gkgo-launch` crate: signer, ensureGas, spec driver, IPFS;
+  anvil rehearsal parity with the JS launcher
+  (the anvil e2e exercises the driver; the JS launcher remains the
+  interactive/CI path until the Rust driver's forge spawn lands).
 
 **Stream B (private):**
 - [ ] **P-1** PrivateRail interface + TS binding (refactor private-coin).
