@@ -6,7 +6,7 @@
 //! Interim: canonical_json/keccak come from flow-inflate; the flow-inflate
 //! dependency inverts later (this crate becomes the shared codec home).
 
-use flow_inflate::keccak256;
+pub use flow_inflate::keccak256;
 use serde_json::{Map, Value};
 
 pub use flow_inflate::{checksum_address, selector_of};

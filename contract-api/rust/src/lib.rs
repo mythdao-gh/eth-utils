@@ -6,6 +6,9 @@
 //! Networked pieces (alloy-provider contexts, signers) land with A-3;
 //! this crate stays dependency-light so it builds fast and embeds anywhere.
 
+pub mod flow;
+pub mod signers;
+
 use flow_encoding::typed_data_hash;
 use serde_json::{Map, Value};
 use sha3::{Digest, Keccak256};

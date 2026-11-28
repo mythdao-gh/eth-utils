@@ -160,7 +160,7 @@ funding provenance mode.
 - [x] **A-3** flow interpreter in Rust (multi-host, await polling) using
   A-1's types; the M-6 two-anvil fixture driven by the RUST interpreter
   against the same flows.
-- [ ] **A-4** smart-wallet contexts + 1271 preflight.
+- [x] **A-4** smart-wallet contexts + 1271 preflight.
 - [ ] **A-5** dispatch generator → Rust (`--dispatch` in batchcalls-gen),
   emitting TS + Rust clients with drift checks.
 - [ ] **A-6** `gkgo-launch` crate: signer, ensureGas, spec driver, IPFS;
