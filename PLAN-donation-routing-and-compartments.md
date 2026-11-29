@@ -1,6 +1,6 @@
 # Donation routing + compartment modules (Hydra-model guard/reward system)
 
-Status: IMPLEMENTING (2026-11-02; v2 approved) — D-1/G-1/G-2/G-3 done, D-2 partially (eth-side e2e), G-4 + launch-idempotency done; D-2 qrly port + G-4 AGENTS.md pending — user corrections applied (compartment vs hydra-compartment split; open questions resolved).
+Status: IMPLEMENTED (except D-2 qrly port, pending qrly) (2026-11-02; v2 approved) — D-1/G-1/G-2/G-3 done, D-2 partially (eth-side e2e), G-4 AGENTS.md done; D-2 qrly port pending qrly online — user corrections applied (compartment vs hydra-compartment split; open questions resolved).
 Companion to PLAN-rust-apis-and-private.md (implemented). Covers the two
 asks, their portability/compartment discipline, and the AGENTS.md
 methodology carryover.
@@ -135,7 +135,7 @@ to greenfield and retroactive work in any project.
 - [x] **G-3** two DIVERSE module implementations guarding one account
   (Safe adapter + the stack's Cell adapter), a demonstrated break of one,
   and the shutoff/bounty/re-enable cycle e2e.
-- [ ] **G-4** AGENTS.md methodology section (post-approval).
+- [x] **G-4** AGENTS.md methodology section (post-approval).
 
 ## Open questions
 
