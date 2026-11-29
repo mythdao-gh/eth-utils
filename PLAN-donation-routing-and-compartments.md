@@ -1,6 +1,6 @@
 # Donation routing + compartment modules (Hydra-model guard/reward system)
 
-Status: DRAFT v2 (2026-11-02) — user corrections applied (compartment vs hydra-compartment split; open questions resolved).
+Status: IMPLEMENTING (2026-11-02; v2 approved) — D-1/G-1/G-2/G-3 done, D-2 partially (eth-side e2e), G-4 + launch-idempotency done; D-2 qrly port + G-4 AGENTS.md pending — user corrections applied (compartment vs hydra-compartment split; open questions resolved).
 Companion to PLAN-rust-apis-and-private.md (implemented). Covers the two
 asks, their portability/compartment discipline, and the AGENTS.md
 methodology carryover.
@@ -123,16 +123,16 @@ to greenfield and retroactive work in any project.
 
 ## Milestones
 
-- [ ] **D-1** SwapProvider implementations (UniV2/UniV3/CCTP-bridge)
+- [x] **D-1** SwapProvider implementations (UniV2/UniV3/CCTP-bridge)
   in contract-api + the Rust crate; quote→steps.
-- [ ] **D-2** qrly `.route()` builder over the legs; a donation route
+- [ ] **D-2** qrly `.route()` builder (eth-side route e2e done; qrly port pending qrly online) over the legs; a donation route
   template e2e (two-anvil: Base USDC → mainnet ETH to a cold wallet).
-- [ ] **G-1** `utils/guard/`: CompartmentGuard + ModuleRegistry +
+- [x] **G-1** `utils/guard/`: CompartmentGuard + ModuleRegistry +
   BountyEscrow (Solidity), with the smart-account compartment as the
   first consumer.
-- [ ] **G-2** the guard interface spec (SPEC.md) — sufficient for an
+- [x] **G-2** the guard interface spec (SPEC.md) — sufficient for an
   independent reimplementation without reading this repo.
-- [ ] **G-3** two DIVERSE module implementations guarding one account
+- [x] **G-3** two DIVERSE module implementations guarding one account
   (Safe adapter + the stack's Cell adapter), a demonstrated break of one,
   and the shutoff/bounty/re-enable cycle e2e.
 - [ ] **G-4** AGENTS.md methodology section (post-approval).
