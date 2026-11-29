@@ -34,3 +34,7 @@ Two things:
 Questions: (a) does your donation config have a chainId field today?
 (b) bridge adapters (.bridge({to:'base'})) vs explicit .call steps in
 your builder? We lean adapters.
+
+## For qrly — QUEUED 2026-11-02 (t-0dbc gone; deliver to next qrly link terminal)
+
+The Rust API + private interactions plan is fully implemented (utils 821945a): flow-encoding crate (GKE1 validator+encoder, 11-vector battery byte-identical to TS + your vendored reference; spec/gke1.json vendored with drift check), gkgo-contract-api (CREATE2/aggregate3/712/donation parity), Rust flow interpreter + alloy host, ArbitrarySigner + 1271 preflight, gkgo-launch. Dispatch generation moved into batchcalls-gen (Rust), byte-identical TS output, both drift gates pass. PrivateRail interface + gkgo-private-rail sidecar (versioned stdio, fail-closed — your daemon consumes it). Launch funding modes: balance/anvil/swap/private-unshield/crosschain-bridge. Two-anvil bridge-funded launch e2e PASS + interop gate (Rust interpreter, alloy hosts) PASS. fundForX402 migration map for funding.ts/autofund.ts is next when you're ready.
