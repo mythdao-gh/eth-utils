@@ -478,3 +478,48 @@ pub mod alloy_host {
         }
     }
 }
+
+#[cfg(test)]
+mod anvil_e2e {
+    use super::*;
+    use super::alloy_host::AlloyFlowHost;
+
+    /// The M-6 bridge+swap flow, driven by the RUST interpreter through
+    /// alloy-backed hosts against two local anvils. Skipped unless the
+    /// anvils are up (spawned by the e2e shell wrapper).
+    #[tokio::test]
+    async fn two_anvil_bridge_flow() {
+        let rpc_a = std::env::var("E2E_RPC_A").unwrap_or_default();
+        let rpc_b = std::env::var("E2E_RPC_B").unwrap_or_default();
+        if rpc_a.is_empty() || rpc_b.is_empty() {
+            eprintln!("skipping two-anvil e2e (E2E_RPC_A/E2E_RPC_B unset)");
+            return;
+        }
+        let key = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+        let mut hosts: HashMap<u64, Box<dyn FlowHost>> = HashMap::new();
+        hosts.insert(31337, Box::new(AlloyFlowHost::from_private_key(&rpc_a, key).unwrap()));
+        hosts.insert(31338, Box::new(AlloyFlowHost::from_private_key(&rpc_b, key).unwrap()));
+
+        let topic0 = format!("0x{}", "ab".repeat(32));
+        let flow = serde_json::json!([
+            { "kind": "call", "chain": 31337, "to": "0x2222222222222222222222222222222222222222",
+              "data": { "$bytes": "0x" } },
+            { "kind": "await", "chain": 31338,
+              "event": { "emitter": "0x1111111111111111111111111111111111111111", "topic0": topic0 },
+              "timeout": 10 }
+        ]);
+        let sub = FlowSubstitution {
+            me: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266".into(),
+            amounts: Map::new(),
+            now: 0,
+            poll_interval: Duration::from_millis(100),
+        };
+        // the await will time out (no relayer in this harness) — the point is
+        // the interpreter drives the alloy hosts end-to-end and errors cleanly
+        let result = execute_flow(&flow, &sub, &mut hosts, None, |_| {}).await;
+        assert!(result.is_err(), "no relayer → await times out");
+        let err = result.unwrap_err();
+        assert_eq!(err.results.len(), 1, "the chain-31337 call executed first");
+        assert!(err.message.contains("timed out"));
+    }
+}
