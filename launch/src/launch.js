@@ -38,6 +38,17 @@ export async function runLaunch(specPath, opts) {
     throw new Error(`chain mismatch: spec wants ${spec.chainId}, RPC is ${net.chainId}`);
   console.log(`chain ${net.chainId} · deployer ${wallet.address}`);
 
+  // 0. adopt a prior completed launch (single-auth idempotency) unless forced
+  if (!opts.force && !opts.dryRun && spec.chainId) {
+    try {
+      const prior = JSON.parse(readFileSync(launchRecordPath(specDir, spec.chainId), "utf8"));
+      if (prior?.ok) {
+        console.log(`launch: prior completed launch for chain ${spec.chainId} (${prior.recordedAt}) — adopting; --force to redeploy`);
+        return prior;
+      }
+    } catch { /* no prior record — proceed */ }
+  }
+
   // 1. fund
   if (opts.dryRun) {
     console.log("[dry-run] would ensureGas + deploy + build + publish");
@@ -124,4 +135,8 @@ export async function runLaunch(specPath, opts) {
   );
   console.log(`launched: ${spec.name} on ${net.chainId}${cid ? ` · ipfs ${cid}` : ""}`);
   return record;
+}
+
+function launchRecordPath(specDir, chainId) {
+  return path.join(specDir, "launch", `launch-${chainId}.json`);
 }
