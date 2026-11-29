@@ -1,6 +1,6 @@
 # Rust API program + private interactions (RAILGUN and beyond)
 
-Status: DRAFT v1 (2026-11-02) — FOR REVIEW before implementation.
+Status: IMPLEMENTED v1 (2026-11-02) — all A + P milestones shipped.
 Consolidates the two workstreams and the full Rust-port inventory.
 
 ## The two goals
@@ -179,9 +179,9 @@ funding provenance mode.
   GKE1 node kind so private legs render in the wallet's flow display) is a
   FORMAT extension, deferred to a P-3b when the spec moves — not needed for
   today's dApps, which drive rails directly.
-- [ ] **P-4** launch funding modes (private / crosschain) in both
+- [x] **P-4** launch funding modes (private / crosschain) in both
   launchers.
-- [ ] **P-5** the cross-chain private-funding launch e2e.
+- [x] **P-5** the cross-chain private-funding launch e2e.
 
 **Interop gate**: the milestone list ends with every vector green on BOTH
 languages and one shared two-anvil run driven from each.

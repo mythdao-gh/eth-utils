@@ -40,3 +40,16 @@ test("swapCalldata builds UniV2 swapExactTokensForETH", () => {
   });
   assert.ok(data.startsWith("0x18cbafe5"), "swapExactTokensForETH selector");
 });
+
+test("spec.funding modes surface in ensureGas's error guidance", async () => {
+  const { ensureGas } = await import("../src/fund.js");
+  const provider = {
+    getBalance: async () => 0n,
+    getNetwork: async () => ({ chainId: 1n }),
+    send: async () => { throw new Error("not anvil"); },
+  };
+  await assert.rejects(
+    () => ensureGas(provider, { address: "0x2222222222222222222222222222222222222222" }, { minWei: 1n }),
+    /Configure spec\.swap|spec\.funding/,
+  );
+});

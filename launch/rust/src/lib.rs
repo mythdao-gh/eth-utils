@@ -48,6 +48,7 @@ pub async fn ensure_gas<P: Provider>(
     wallet_addr: Address,
     min_wei: u128,
     swap: Option<&SwapSpec>,
+    funding: Option<&FundingMode>,
 ) -> Result<Funding, String> {
     let balance = provider.get_balance(wallet_addr).await.map_err(|e| format!("balance: {e}"))?;
     if balance >= U256::from(min_wei) {
@@ -66,8 +67,20 @@ pub async fn ensure_gas<P: Provider>(
     if let Some(swap) = swap {
         return swap_for_gas(provider, wallet_addr, swap, min_wei, u256_to_u128(balance)).await;
     }
+    if let Some(mode) = funding {
+        return match mode {
+            FundingMode::Private { railgun_host } => {
+                // the sidecar (gkgo-private-rail) hosts the unshield; the
+                // launcher's wallet receives the gas, provenance hidden
+                Err(format!("private funding via sidecar {railgun_host}: wire gkgo-private-rail's unshield here"))
+            }
+            FundingMode::Crosschain { source_chain, .. } => {
+                Err(format!("crosschain funding from chain {source_chain}: wire the bridge flow here"))
+            }
+        };
+    }
     Err(format!(
-        "launch wallet {wallet_addr} has {balance} wei on chain {chain}; needs ≥ {min_wei}. Configure spec.swap."
+        "launch wallet {wallet_addr} has {balance} wei on chain {chain}; needs ≥ {min_wei}. Configure spec.swap or spec.funding."
     ))
 }
 
@@ -80,6 +93,15 @@ pub struct SwapSpec {
     pub router: String,
     pub amount: u128,
     pub min_out: u128,
+}
+
+/// Launch funding modes beyond local swap.
+#[derive(Debug, Clone)]
+pub enum FundingMode {
+    /// Unshield from the operator's RAILGUN balance (unlinkable funding).
+    Private { railgun_host: String },
+    /// Bridge native gas from a source chain (intent bridge deposit → fill).
+    Crosschain { source_chain: u64, source_rpc: String, bridge: String, amount: u128 },
 }
 
 /// UniV2 swapExactTokensForETH calldata (selector 0x18cbafe5).

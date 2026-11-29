@@ -45,6 +45,7 @@ export async function runLaunch(specPath, opts) {
   const funding = await ensureGas(provider, wallet, {
     minWei: spec.gasBudgetWei ? BigInt(spec.gasBudgetWei) : undefined,
     swap: spec.swap,
+    funding: spec.funding,
   });
   console.log(`funded via ${funding.via} (${funding.balance} wei)`);
   if (opts.dryRun) return { chainId: Number(net.chainId), deployer: wallet.address, funding, dryRun: true };
@@ -113,7 +114,7 @@ export async function runLaunch(specPath, opts) {
   // 7. launch record
   const record = {
     name: spec.name, chainId: Number(net.chainId), deployer: wallet.address,
-    funding, cid, governance, config: cfgPath, at: new Date().toISOString(),
+    funding: { via: funding.via, balance: String(funding.balance ?? 0) }, cid, governance, config: cfgPath, at: new Date().toISOString(),
   };
   const recordsDir = path.join(specDir, "launch");
   mkdirSync(recordsDir, { recursive: true });
