@@ -1,6 +1,6 @@
 # Donation routing + compartment modules (Hydra-model guard/reward system)
 
-Status: DRAFT v1 (2026-11-02) — FOR REVIEW (user + qrly + worker).
+Status: DRAFT v2 (2026-11-02) — user corrections applied (compartment vs hydra-compartment split; open questions resolved).
 Companion to PLAN-rust-apis-and-private.md (implemented). Covers the two
 asks, their portability/compartment discipline, and the AGENTS.md
 methodology carryover.
@@ -87,23 +87,28 @@ unseals, the account keeps working on the remaining modules.
 - **Shutoff** — when `activeModules < quorum`, the guarded surface locks
   (no exec) until repair. The asset is never drained by a single break.
 
-### Removable/portable discipline (the compartment methodology)
+### Compartments vs hydra compartments (the discipline)
 
-- **qrly's Ethereum package** (`qrly/eth/`) is a FULLY SEPARATE folder
-  structure: self-contained package.json, no imports outside itself +
-  its declared deps. It can be split out as its own repo with zero
-  changes (a compartment boundary). The donation-routing builder lives
-  there and consumes `@gkgo/flow-encoding` + `@gkgo/contract-api` as
-  DEPENDENCIES, not sources.
-- **eth's guard system** (`utils/guard/`) is specified by
-  **API/ABI docs + the interface spec**, so the diversity machine's
-  reimplementations are built FROM THE DOCS (not from reading this
-  repo's source) — implementation diversity is the security property.
-- **AGENTS.md carryover** (once this plan is approved): the methodology
-  — a compartment is (a) a folder/package boundary that can be split out
-  with zero changes, (b) a spec doc sufficient to reimplement it
-  independently, (c) a guard/registry contract when it protects an asset
-  — applies to greenfield and retroactive work in any project.
+Two properties, strictly ordered:
+
+- A **compartment** is a package boundary that can be **broken away /
+  extracted safely** — moved or split into its own repo with zero
+  changes to its internals or its consumers. qrly's Ethereum package
+  (`qrly/eth/`) is a compartment: fully separate folder structure,
+  self-contained package.json, no imports outside itself + declared
+  deps.
+- A **hydra compartment** is the stronger property: a compartment that
+  ALSO ships a self-contained **interface doc (SPEC.md)** sufficient to
+  **reimplement it externally without reading this repo's source**. The
+  eth guard system (`utils/guard/`) is a hydra compartment — the
+  diversity machine's reimplementations are built FROM SPEC.md alone.
+  Implementation diversity is the security property; the interface doc
+  is the breakaway artifact.
+
+**AGENTS.md carryover** (once approved): the methodology — design every
+module as a compartment; promote it to a hydra compartment by shipping
+its SPEC.md when external diverse reimplementation is wanted — applies
+to greenfield and retroactive work in any project.
 
 ## Inventory (what lands where)
 
@@ -134,17 +139,16 @@ unseals, the account keeps working on the remaining modules.
 
 ## Open questions
 
-1. Break verification: v1 uses an on-chain challenge check; a stronger
-   v2 could require a Steel zk proof that the module deviated. Lean: v1
-   on-chain check; Steel proof verification is already available
-   (SteelFlowExecutor's verifier seam) if needed.
-2. Bounty sizing: fixed at registration, or a share of the guarded
-   asset? Lean: fixed at registration (credible, bounded).
-3. Quorum: default N-1 active required for exec (any single break locks
-   exec until repair), or a lower threshold? Lean: lock on any break
-   (safest default; re-enable after repair).
-4. Whether the cold wallet itself sits behind a compartment guard.
-   Lean: yes — the cold wallet is the canonical first guarded asset.
+1. Break verification — RESOLVED: v1 on-chain challenge check. A Steel
+   zk proof of deviation is a possible v2 extension (the verifier seam
+   already exists via SteelFlowExecutor); not v1 scope.
+2. Bounty sizing — RESOLVED: fixed at registration (credible, bounded).
+3. Quorum — RESOLVED: any break locks exec, but REPAIR is still allowed
+   from the locked state (the registry's reenable path stays open while
+   exec is shut off; the asset is recoverable, not bricked).
+4. Cold wallet — RESOLVED: yes, the cold wallet is the FIRST guarded
+   asset (the donation-routing destination sits behind a compartment
+   guard from day one).
 
 ## Coordination
 
