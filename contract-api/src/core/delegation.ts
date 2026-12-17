@@ -19,9 +19,11 @@ export function encodeRedemption(items: readonly Redemption[]): Hex {
     if (!isHexString(context, true) || context === "0x" || !calls.length) throw new Error("invalid redemption");
     contexts.push(context);
     const tuples = calls.map(({ target, value, data }) => [target, value, data]);
-    if (calls.length === 1) {
+    const [first] = tuples;
+    if (!first) throw new Error("invalid redemption");
+    if (tuples.length === 1) {
       modes.push(SINGLE_CALL_MODE);
-      executions.push(solidityPacked(["address", "uint256", "bytes"], tuples[0]));
+      executions.push(solidityPacked(["address", "uint256", "bytes"], first));
     } else {
       modes.push(ATOMIC_BATCH_MODE);
       executions.push(coder.encode(["tuple(address,uint256,bytes)[]"], [tuples]));

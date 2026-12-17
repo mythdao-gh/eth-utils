@@ -1,4 +1,4 @@
-import { Interface, getAddress, isHexString, keccak256, type Log, type Provider } from "ethers";
+import { Interface, getAddress, isHexString, type Log, type Provider } from "ethers";
 import type { Address, Hex } from "./types.js";
 import type { GrantedNativeTransfer, NativeGrantBackend, NativeTransferGrant } from "./delegation.js";
 
