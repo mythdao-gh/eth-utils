@@ -6,6 +6,7 @@
 //! Networked pieces (alloy-provider contexts, signers) land with A-3;
 //! this crate stays dependency-light so it builds fast and embeds anywhere.
 
+pub mod delegation;
 pub mod flow;
 pub mod signers;
 
