@@ -22,3 +22,4 @@ export type { PrivateRail } from "../private-rail.js";
 export * from "./route.js";
 export * from "./delegation.js";
 export * from "./native-grant-backend.js";
+export * from "./key-registry.js";
