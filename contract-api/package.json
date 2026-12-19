@@ -26,6 +26,10 @@
     "./host-railgun": {
       "types": "./dist/host-railgun.d.ts",
       "default": "./dist/host-railgun.js"
+    },
+    "./private-coin": {
+      "types": "./dist/private-coin.d.ts",
+      "default": "./dist/private-coin.js"
     }
   },
   "scripts": {
