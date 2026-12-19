@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract API</title>
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; }
+pre { background: rgba(127,127,127,.12); padding: .75rem 1rem; border-radius: 8px; overflow-x: auto; }
+code { font-family: ui-monospace, monospace; }
+h1, h2, h3 { line-height: 1.25; }
+a { color: #2f6feb; }
+</style>
+</head>
+<body>
+<main>
+<h1>@gkgo/contract-api</h1>
+<p>Contract interaction contexts and deployment helpers for the firestorm/eth projects. **Deployments are just an API feature**: a deploy is a contract call to a CREATE2 factory whose result address is precomputed counterfactually, so later calls in the same multicall/pipeline can target the not-yet-deployed contract.</p>
+<p>This repo merges what used to be `sc/packages/contract-api` (contexts) and `eth/deploy-kit` (deploy panels' helpers) into one package.</p>
+<h2>Layout</h2>
+<p>spends/receives declarations), direct EOA execution, Multicall3, pipelines, the context registry, and `deploy.ts` (counterfactual CREATE2: `precomputeCreate2Address`, `deployCall`, `withCounterfactualDeploy`). - `signers.ts` — arbitrary signers for contract wallets (any key type), checked ahead-of-time against the contract's ERC-1271 `isValidSignature`. - `smart-wallet.ts` — `SmartWalletDirectContext` (one authorized wallet execution per call) and `SmartWalletMulticall3Context` (the batch in one execution; our wallets DELEGATE to Multicall3 so msg.sender stays the wallet). Submission is host-pluggable (4337/relayer/executor EOA). - `dispatch/multicall3.ts` — GENERATED typed dispatch for Multicall3; regenerate with `node scripts/gen-dispatch.mjs`. New public services designed for contract-level batched interaction go into `dispatch.spec.json` and get the same treatment (incl. `delegateSafe`).</p>
+<p>engine SDK binding, broadcaster selection, private-deploy funding source.</p>
+<p>(`runCoinsPrivately`, `quoteCoinsPrivately`, `shieldErc20`); e2e hook `window.__contractApiFunding`.</p>
+<p>ephemeral deployer; ethers glue).</p>
+<p>bootstrap, sessions, broadcaster-aware contexts).</p>
+<p>1.4.1; golden-vector cross-checked).</p>
+<ul><li>`src/core/` — the context model: `ContractCall` (with mandatory `tokens`</li><li>`src/railgun/` — the RAILGUN context (Relay Adapt unshield→calls→reshield),</li><li>`src/testing/` — test doubles.</li><li>`src/private-coin.ts` — runtime coin interactions over RAILGUN for dApps</li><li>`src/private-deploy.ts` — private contract deployment (RAILGUN-funded</li><li>`src/host-railgun.ts` — the browser host seam (EIP-1193 + RPC in, engine</li><li>`src/safe.ts` — Safe-as-owner logic (CREATE2 math matches SafeProxyFactory</li><li>`src/OwnerPicker.svelte` — Svelte 5 owner field with live classification.</li><li>`src/funds-data-v2.ts` — autolift funds-data-v2 envelope codec.</li></ul>
+<h2>Consumption</h2>
+<p>`/testing`, `/railgun`.</p>
+<ul><li>Built entry points (tsc → dist): `@gkgo/contract-api` (core),</li><li>Source-level (vite/svelte compile TS directly): `@gkgo/contract-api/src/*`.</li></ul>
+<h2>Gates</h2>
+<ul><li>`npm run build` (tsc, NodeNext, core/railgun/testing → dist)</li><li>`npm run typecheck` (whole src incl. the .ts-extension source files)</li><li>`npm test` (node --test; 42 tests incl. the CREATE2 golden vector, the ERC-1271 preflight, and dispatch-drift checks)</li></ul>
+<p>Deps install with `npm install --legacy-peer-deps` (railgun shared-models pins ethers@6.14.3 exactly; we support newer ethers in practice).</p>
+</main>
+</body>
+</html>

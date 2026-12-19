@@ -1,5 +1,4 @@
 node_modules/
-dist/
 target/
 out/
 cache/
@@ -8,3 +7,6 @@ Cargo.lock.bak
 # rig/risc0 build artifacts
 *.rlib
 *.rmeta
+
+# contract-api ships its compiled dist so git-pinned consumers need no build.
+!contract-api/dist/

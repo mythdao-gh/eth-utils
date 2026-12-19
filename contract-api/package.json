@@ -27,8 +27,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json --noEmit",
-    "test": "node --test tests/",
-    "prepare": "npm run build"
+    "test": "node --test tests/"
   },
   "peerDependencies": {
     "@railgun-community/waku-broadcaster-client-web": "^10.0.1",
