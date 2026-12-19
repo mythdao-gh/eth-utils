@@ -22,6 +22,10 @@
     "./private-rail": {
       "types": "./dist/private-rail.d.ts",
       "default": "./dist/private-rail.js"
+    },
+    "./host-railgun": {
+      "types": "./dist/host-railgun.d.ts",
+      "default": "./dist/host-railgun.js"
     }
   },
   "scripts": {
