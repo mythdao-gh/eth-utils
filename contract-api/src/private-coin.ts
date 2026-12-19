@@ -22,7 +22,7 @@
  * their public address.
  */
 import type { Address, Hex } from "./core/types.js";
-import type { ContractCall, ExecutionQuote, ExecutionResult } from "@gkgo/contract-api";
+import type { ContractCall, ExecutionQuote, ExecutionResult } from "@mythdao/contract-api";
 import { isPrivacySupported, resolveRailgunContext, type RailgunHost } from "./host-railgun.js";
 
 export { isPrivacySupported };
@@ -101,7 +101,7 @@ export async function shieldErc20(
 ): Promise<{ to: Address; data: Hex }> {
   const { populateShield } = await import("@railgun-community/wallet");
   const { TXIDVersion } = await import("@railgun-community/shared-models");
-  const { networkNameForChain } = await import("@gkgo/contract-api/railgun");
+  const { networkNameForChain } = await import("@mythdao/contract-api/railgun");
   const networkName = networkNameForChain(host.chainId);
   if (!networkName) throw new Error(`RAILGUN is not available on chain ${host.chainId}.`);
   const populated = await populateShield(

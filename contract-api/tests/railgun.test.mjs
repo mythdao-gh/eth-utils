@@ -6,7 +6,7 @@ import {
   RAILGUN_CHAIN_IDS,
   networkNameForChain,
   unshieldFeeBpsForChain,
-} from "@gkgo/contract-api/railgun";
+} from "@mythdao/contract-api/railgun";
 
 const TOKEN_A = "0x1111111111111111111111111111111111111111";
 const TOKEN_B = "0x2222222222222222222222222222222222222222";

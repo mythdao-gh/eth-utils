@@ -5,8 +5,8 @@ import {
   resetContexts,
   availableContexts,
   resolveContext,
-} from "@gkgo/contract-api";
-import { MockContext, mockContextFactory } from "@gkgo/contract-api/testing";
+} from "@mythdao/contract-api";
+import { MockContext, mockContextFactory } from "@mythdao/contract-api/testing";
 
 const stubFactory = (kind, chains = []) => ({
   kind,

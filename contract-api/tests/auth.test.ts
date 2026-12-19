@@ -9,7 +9,7 @@ import {
   transferAuthDigest,
   signTransferAuth,
   TRANSFER_AUTH_TYPES,
-} from "@gkgo/contract-api";
+} from "@mythdao/contract-api";
 
 const TOKEN = "0x" + "aa".repeat(20);
 const FROM = "0x" + "a1".repeat(20);

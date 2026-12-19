@@ -12,13 +12,13 @@ import {
   isPlaceholder,
   type Flow,
   type FlowExpr,
-} from "@gkgo/flow-encoding";
+} from "@mythdao/flow-encoding";
 import {
   subEnvelopeChains,
   inflatedFlowMessage,
   INFLATED_FLOW_TYPES,
   type InflatedFlow,
-} from "@gkgo/flow-encoding/inflate";
+} from "@mythdao/flow-encoding/inflate";
 import type { Address, Hex } from "./types.js";
 
 export interface FlowSubstitution {

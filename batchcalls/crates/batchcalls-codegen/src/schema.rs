@@ -26,13 +26,13 @@ pub struct AuthOpts {
     #[serde(default)]
     pub batch: bool,
     /// Import path for AuthCore (remapping or relative), e.g.
-    /// "@gkgo-auth/AuthCore.sol".
+    /// "@mythdao-auth/AuthCore.sol".
     #[serde(default = "default_auth_import")]
     pub auth_import: String,
 }
 
 fn default_auth_import() -> String {
-    "@gkgo-auth/AuthCore.sol".to_string()
+    "@mythdao-auth/AuthCore.sol".to_string()
 }
 
 #[derive(Debug, Default, Deserialize)]

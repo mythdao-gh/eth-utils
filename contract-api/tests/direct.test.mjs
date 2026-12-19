@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createDirectContext } from "@gkgo/contract-api";
+import { createDirectContext } from "@mythdao/contract-api";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const CHAIN = { id: 31337, name: "Anvil" };

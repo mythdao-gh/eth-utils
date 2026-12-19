@@ -38,11 +38,11 @@ import {
   unshieldFeeBpsForChain,
   type BroadcasterSelection,
   type FundingSource,
-} from "@gkgo/contract-api/railgun";
-import type { ContractCall, ExecutionEvent, ExecutionQuote, ExecutionResult } from "@gkgo/contract-api";
+} from "@mythdao/contract-api/railgun";
+import type { ContractCall, ExecutionEvent, ExecutionQuote, ExecutionResult } from "@mythdao/contract-api";
 
 /** Chains where private (RAILGUN) execution is offered (re-exported for UI gating). */
-export { RAILGUN_CHAIN_IDS } from "@gkgo/contract-api/railgun";
+export { RAILGUN_CHAIN_IDS } from "@mythdao/contract-api/railgun";
 
 export function isPrivacySupported(chainId: number | undefined): boolean {
   return chainId !== undefined && networkNameForChain(chainId) !== undefined;

@@ -247,7 +247,7 @@ habit). Autolift takes the former.
 3. **Guard expression language**: free-form Solidity snippets in the schema
    (powerful, unauditable) vs a tiny predicate DSL (auditable, limited)?
    (Lean: snippets for ops, DSL later if a second consumer needs sharing.)
-4. **JS client packaging**: standalone `@gkgo/batchcalls` runtime vs
+4. **JS client packaging**: standalone `@mythdao/batchcalls` runtime vs
    emit-everything-into-the-consumer (no runtime dep at all)? (Lean: fully
    generated, zero-runtime — the encoder is small enough to vendor.)
 5. **CONTINUE-mode failure surface**: events only (lean) vs an on-chain

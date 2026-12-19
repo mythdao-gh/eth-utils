@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RailgunRail, railForChain } from "@gkgo/contract-api";
+import { RailgunRail, railForChain } from "@mythdao/contract-api";
 
 test("PrivateRail interface: supported chains", () => {
   const rail = new RailgunRail({ chainId: 1 });

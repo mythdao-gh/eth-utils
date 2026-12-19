@@ -1,5 +1,5 @@
 {
-  "name": "@gkgo/private-rail",
+  "name": "@mythdao/private-rail",
   "version": "0.0.1",
   "type": "module",
   "description": "Versioned sidecar hosting the RAILGUN engine for non-TS consumers (Rust gkgo-contract-api, gkgo-launch). JSON-RPC over stdio; the schema version is the contract.",

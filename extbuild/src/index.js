@@ -1,5 +1,5 @@
 /**
- * @gkgo/ext-build — generic extension packaging pipeline: one vite/crx build,
+ * @mythdao/ext-build — generic extension packaging pipeline: one vite/crx build,
  * per-browser materialization (chromium + firefox), store-ready zips, and
  * sideload instructions. Zero dependencies; usable by wallitify, autolift,
  * or any MV3 extension consumer.

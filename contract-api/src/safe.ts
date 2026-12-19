@@ -18,7 +18,7 @@ import {
 } from "@safe-global/safe-deployments";
 
 /**
- * @gkgo/deploy-kit — shared deployment-panel logic for the firestorm/eth panels
+ * @mythdao/deploy-kit — shared deployment-panel logic for the firestorm/eth panels
  * (master plan §4.3). Framework-free modules (this file) plus thin Svelte
  * components (OwnerPicker.svelte). Safe-as-owner support: canonical v1.4.1
  * addresses from @safe-global/safe-deployments with URL-param overrides for

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { JsonRpcProvider, Wallet, ContractFactory, Interface, NonceManager } from "ethers";
-import { executeFlow } from "@gkgo/contract-api";
+import { executeFlow } from "@mythdao/contract-api";
 
 const KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 const ME = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runPipeline } from "@gkgo/contract-api";
-import { MockContext } from "@gkgo/contract-api/testing";
+import { runPipeline } from "@mythdao/contract-api";
+import { MockContext } from "@mythdao/contract-api/testing";
 
 const CALL = { to: "0x0000000000000000000000000000000000000001", data: "0x" };
 

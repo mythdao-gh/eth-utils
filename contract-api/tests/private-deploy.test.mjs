@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createRailgunContext, runPrivateDeploy } from "@gkgo/contract-api/railgun";
+import { createRailgunContext, runPrivateDeploy } from "@mythdao/contract-api/railgun";
 
 const EPHEMERAL = "0x9999999999999999999999999999999999999999";
 const DEPLOY_CALL = { to: "0x5555555555555555555555555555555555555555", data: "0xdead" };

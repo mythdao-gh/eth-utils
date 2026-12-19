@@ -7,7 +7,7 @@ import {
   registerContext,
   resetContexts,
   resolveContext,
-} from "@gkgo/contract-api";
+} from "@mythdao/contract-api";
 import { Interface } from "ethers";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";

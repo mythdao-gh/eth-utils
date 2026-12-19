@@ -1,4 +1,4 @@
-# @gkgo/guard — compartment guard (Hydra model)
+# @mythdao/guard — compartment guard (Hydra model)
 
 N diverse implementations of a functionality all guard one asset. A break
 of any module disables it, unseals its sealed bounty to the breaker, and

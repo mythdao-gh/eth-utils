@@ -1,4 +1,4 @@
-# @gkgo/flow-encoding — GKE1 flows, inflated forms, and the encoder
+# @mythdao/flow-encoding — GKE1 flows, inflated forms, and the encoder
 
 The shared format for "a flow of transactions and signatures a user
 reviews": JSON-tagged recursive nodes with anti-phishing placeholder
@@ -7,17 +7,17 @@ user MUST provably know what executes.
 
 ## Exports
 
-- **`@gkgo/flow-encoding`** (`src/index.ts`) — the format core:
+- **`@mythdao/flow-encoding`** (`src/index.ts`) — the format core:
   `FlowExpr`/`FlowStep`/`Flow` types, `validateFlowExpr`/`validateFlow`/
   `validateSigRefs` (the anti-phishing gate), `parsePlaceholder`/
   `isPlaceholder`. Placeholders: `<me>`, `<amount[:label]>`, `<sig:N>`,
   `<deadline:SECONDS>`, `<nonce:bytes32>`, `<step:N.tx>`. Steps:
   `send` / `call` / `sign` / `await`, with optional per-step `chain`.
-- **`@gkgo/flow-encoding/encode`** (`src/encode.ts`) — the encoder
+- **`@mythdao/flow-encoding/encode`** (`src/encode.ts`) — the encoder
   (ported from qrly's reference, byte-identity pinned by a vendored
   differential): `encodeNode`, `encodeNodeBytes`, and `verifyEncoding`
   (the wallet-side re-encode-and-compare re-verification rule).
-- **`@gkgo/flow-encoding/inflate`** (`src/inflate.ts`) — GKE1 → GKE1-I:
+- **`@mythdao/flow-encoding/inflate`** (`src/inflate.ts`) — GKE1 → GKE1-I:
   `$abi` calls become typed arg lists; `$bytes` blobs are decoded against
   the curated in-repo registry (unknown selectors FAIL inflation —
   must-review flows forbid opaque bytecode); `inflatedFlowMessage` +

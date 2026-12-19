@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Interface } from "ethers";
-import { resolveFlow, executeFlow, subEnvelopes } from "@gkgo/contract-api";
+import { resolveFlow, executeFlow, subEnvelopes } from "@mythdao/contract-api";
 
 const ME = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const TOKEN = "0x2222222222222222222222222222222222222222";
@@ -148,7 +148,7 @@ test("multi-host without a chain anywhere errors loudly", async () => {
 });
 
 test("subEnvelopes: one domain per chain, same message everywhere", async () => {
-  const { inflateFlow } = await import("@gkgo/flow-encoding/inflate");
+  const { inflateFlow } = await import("@mythdao/flow-encoding/inflate");
   const flow = inflateFlow([
     { kind: "call", chain: 1, to: TOKEN, data: { $abi: "transfer(address,uint256)", args: [ME, 7n] } },
     { kind: "call", chain: 8453, to: TOKEN, data: { $abi: "transfer(address,uint256)", args: [ME, 7n] } },

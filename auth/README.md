@@ -1,4 +1,4 @@
-# @gkgo/auth — token-native authorizations
+# @mythdao/auth — token-native authorizations
 
 `transferWithAuthorization`-style methods for the stack's ERC-20s. Smart
 accounts make Permit2 unusable (Permit2 verifies via `ecrecover`-shaped

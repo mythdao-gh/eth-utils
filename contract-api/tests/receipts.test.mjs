@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findDonationInReceipt } from "@gkgo/contract-api";
+import { findDonationInReceipt } from "@mythdao/contract-api";
 
 const vector = JSON.parse(readFileSync(new URL("./vectors/donation-receipt.json", import.meta.url), "utf8"));
 

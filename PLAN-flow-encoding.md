@@ -1,6 +1,6 @@
 # Flow-encoding system (GKE1): display, interpreters, and the inflated format
 
-Status: IMPLEMENTED v1 (2026-10-31). Builds on `@gkgo/flow-encoding` (the GKE1
+Status: IMPLEMENTED v1 (2026-10-31). Builds on `@mythdao/flow-encoding` (the GKE1
 format + validator, utils 7ad1a6e). Nothing here is implemented yet.
 
 ## Purpose

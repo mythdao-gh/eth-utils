@@ -1,5 +1,5 @@
 {
-  "name": "@gkgo/launch",
+  "name": "@mythdao/launch",
   "version": "0.0.1",
   "type": "module",
   "description": "Autonomous signer-driven stack launches: mnemonic→signer, funding (incl. swap-for-gas), forge deploy, config merge, site build, IPFS publish, governance record",

@@ -1,4 +1,4 @@
-# @gkgo/contract-api
+# @mythdao/contract-api
 
 Contract interaction contexts and deployment helpers for the firestorm/eth
 projects. **Deployments are just an API feature**: a deploy is a contract call to
@@ -41,9 +41,9 @@ This repo merges what used to be `sc/packages/contract-api` (contexts) and
 
 ## Consumption
 
-- Built entry points (tsc → dist): `@gkgo/contract-api` (core),
+- Built entry points (tsc → dist): `@mythdao/contract-api` (core),
   `/testing`, `/railgun`.
-- Source-level (vite/svelte compile TS directly): `@gkgo/contract-api/src/*`.
+- Source-level (vite/svelte compile TS directly): `@mythdao/contract-api/src/*`.
 
 ## Gates
 

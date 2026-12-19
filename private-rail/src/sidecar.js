@@ -33,7 +33,7 @@ async function handle(req) {
         // lazily import the engine only when a rail method is called
         const { populateShield } = await import("@railgun-community/wallet");
         const { TXIDVersion } = await import("@railgun-community/shared-models");
-        const { networkNameForChain } = await import("@gkgo/contract-api/railgun");
+        const { networkNameForChain } = await import("@mythdao/contract-api/railgun");
         const networkName = networkNameForChain(params.chainId);
         if (!networkName) return { id, error: { code: -32602, message: `no railgun on chain ${params.chainId}` } };
         const populated = await populateShield(

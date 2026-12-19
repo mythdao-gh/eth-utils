@@ -81,7 +81,7 @@ async function swapForGas(provider, wallet, swap, minWei, balance) {
 async function privateUnshield(provider, wallet, funding, minWei, balance) {
   const { railgunHost } = funding;
   if (!railgunHost) throw new Error("funding.mode=private needs funding.railgunHost (the operator's shielded host)");
-  const { resolveRailgunContext } = await import("@gkgo/contract-api/src/host-railgun.js");
+  const { resolveRailgunContext } = await import("@mythdao/contract-api/src/host-railgun.js");
   const ctx = await resolveRailgunContext(railgunHost);
   const needed = minWei - balance;
   const gen = ctx.fund(wallet.address, needed, {});

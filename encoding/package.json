@@ -1,5 +1,5 @@
 {
-  "name": "@gkgo/flow-encoding",
+  "name": "@mythdao/flow-encoding",
   "version": "0.0.1",
   "type": "module",
   "description": "GKE1 flow encoding: recursive JSON-tagged ABI/712/bytes encoding with anti-phishing placeholders",

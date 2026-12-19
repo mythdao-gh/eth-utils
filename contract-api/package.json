@@ -1,5 +1,5 @@
 {
-  "name": "@gkgo/contract-api",
+  "name": "@mythdao/contract-api",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -27,7 +27,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json --noEmit",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "prepare": "npm run build"
   },
   "peerDependencies": {
     "@railgun-community/waku-broadcaster-client-web": "^10.0.1",
@@ -57,7 +58,7 @@
     "ethers": "^6.17.0",
     "level-js": "*",
     "localforage": "*",
-    "@gkgo/flow-encoding": "file:../encoding"
+    "@mythdao/flow-encoding": "github:mythdao-gh/eth-utils#9c29b9d&path:/encoding"
   },
   "devDependencies": {
     "@railgun-community/wallet": "^11.2.0",

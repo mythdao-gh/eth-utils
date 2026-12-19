@@ -41,7 +41,7 @@ one repo with directory-scoped packages is not.
 ```
 utils/
   PLAN.md                 # this file
-  contract-api/           # moved from eth/contract-api (npm @gkgo/contract-api)
+  contract-api/           # moved from eth/contract-api (npm @mythdao/contract-api)
   batchcalls/             # moved from eth/batchcalls
   auth/                   # NEW: the authorization library (Part 2)
 ```
@@ -56,7 +56,7 @@ Mechanics:
   so consumer pinning stays unambiguous. The worker agent's CI pins
   contract-api by tag — relay before the remote moves; keep the old remote
   serving existing tags until the worker confirms its pin moved.
-- **Package identity**: `@gkgo/contract-api` npm name, version, and export
+- **Package identity**: `@mythdao/contract-api` npm name, version, and export
   map unchanged. Consumers' `file:` deps move from `../contract-api` to
   `../utils/contract-api` (sc, refuje, sphinc-wallet/web, autolift/web+site,
   markets/site, wallitify/extension).

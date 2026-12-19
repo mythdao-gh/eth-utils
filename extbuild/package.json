@@ -1,5 +1,5 @@
 {
-  "name": "@gkgo/ext-build",
+  "name": "@mythdao/ext-build",
   "version": "0.0.1",
   "type": "module",
   "description": "Generic extension packaging pipeline: per-browser materialization (chromium/firefox), store zips, sideload docs",
