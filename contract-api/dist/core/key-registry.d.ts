@@ -4,22 +4,39 @@ import { type ArbitrarySigner } from "./signers.js";
 /** The canonical on-chain kind identifier: `keccak256(name)`. */
 export declare function kindId(name: string): Hex;
 /**
- * Known encryption key kinds. These are *names only*: registering a verifier on
- * chain is what makes a kind's possession claims checkable. Storing/discovering
- * a key of a kind with no verifier is allowed on purpose (e.g. kinds whose
- * possession is not mechanically checkable).
+ * Well-known encryption key kinds, named by the convention. These are
+ * documentation and convenience only — any string is a valid kind, which is
+ * what makes newly autoresearched schemes usable without a registry entry.
  */
 export declare const KNOWN_KEY_KINDS: {
     /** NIST ML-KEM-768 encapsulation key (hybrid PQ messaging). */
-    readonly mlKem768: "ml-kem-768";
+    readonly mlKem768: "ml-kem-768.std.nist.fips.203";
     /** Classical X25519 agreement key. */
-    readonly x25519: "x25519";
-    /** RFC 9180 HPKE recipient key (algorithm suite is the key's own concern). */
-    readonly hpke: "hpke";
+    readonly x25519: "x25519.std.rfc.7748";
+    /** RFC 9180 HPKE recipient key. */
+    readonly hpke: "hpke.std.rfc.9180";
+};
+/**
+ * Build a convention-compliant kind name. Use it instead of hand-writing names
+ * so the pin can never be forgotten:
+ *
+ * ```ts
+ * kindName.ar("cell-kem", "0x41ab…")        // autoresearch at a commit
+ * kindName.pub("my-scheme", "0x9f2c…")      // a published paper
+ * kindName.std("ml-kem-768", "nist.fips.203")
+ * ```
+ */
+export declare const kindName: {
+    /** `<scheme>.std.<pin>` — the pin names the exact standard revision. */
+    readonly std: (scheme: string, pin: string) => string;
+    /** `<scheme>.pub.<hash>` — the hash names the published paper. */
+    readonly pub: (scheme: string, hash: string) => string;
+    /** `<scheme>-ar.<commit>` — the commit names the autoresearched revision. */
+    readonly ar: (scheme: string, commit: string) => string;
 };
 /** `bytes32(0)`: the account's default key scope. */
 export declare const DEFAULT_SCOPE: Hex;
-/** The registry's EIP-712 domain, as the contract constructs it. */
+/** The registry's EIP-712 domain, as AuthCore constructs it. */
 export declare function keyRegistryDomain(chainId: bigint | number, registry: Address): {
     name: string;
     version: string;
@@ -40,13 +57,13 @@ export declare const REVOKE_KEY_TYPES: {
 };
 /** `bytes32`-encode an address the way the registry stores accounts. */
 export declare function accountKey(account: Address): Hex;
-/** The identity of a key: `keccak256(abi.encode(kind, pubkey))`. */
+/** The identity of a key: `keccak256(abi.encode(kindId, pubkey))`. */
 export declare function keyHashOf(kind: Hex, pubkey: Hex): Hex;
 /** An encryption key as the registry stores it. */
 export interface RegistryKey {
     keyHash: Hex;
     account: Address;
-    kind: Hex;
+    kindId: Hex;
     pubkey: Hex;
     scope: Hex;
     supersedes: Hex;
@@ -54,8 +71,7 @@ export interface RegistryKey {
     revoked: boolean;
 }
 export interface PublishKeyArgs {
-    account: Address;
-    /** Canonical kind name, e.g. `KNOWN_KEY_KINDS.mlKem768`. */
+    /** Canonical kind name (use `kindName.std/pub/ar`), e.g. `KNOWN_KEY_KINDS.mlKem768`. */
     kindName: string;
     pubkey: Hex;
     /** Traffic this key serves; omit for the account default. */
@@ -79,26 +95,26 @@ export interface KeyRegistryClientOptions {
 }
 export declare function keyRegistryClient(opts: KeyRegistryClientOptions): {
     /**
-     * Publish an encryption key. The key's private half usually lives on
-     * another device, so the account only authorizes the publication; it does
-     * not prove possession (that is the kind verifier's optional job).
+     * Publish an encryption key for the signer's own account.
+     *
+     * The key's private half usually lives somewhere else (another device, or a
+     * peer), so the account only authorizes the publication — it does not and
+     * cannot prove possession.
      */
     publish(signer: ArbitrarySigner | Signer, args: PublishKeyArgs, provider?: ReadProvider): Promise<{
         keyHash: Hex;
         txHash: Hex;
     }>;
-    /** Revoke one of the account's keys (account-authorized; no key needed). */
-    revoke(signer: ArbitrarySigner | Signer, account: Address, keyHash: Hex, provider?: ReadProvider): Promise<`0x${string}`>;
-    /** Stop accepting new keys of this kind for the calling account. */
-    disableKeyKind(kindName: string): Promise<Hex>;
+    /** Revoke one of the signer's keys (account-authorized; no key material needed). */
+    revoke(signer: ArbitrarySigner | Signer, keyHash: Hex, provider?: ReadProvider): Promise<Hex>;
     /** Whether the account currently vouches for this key. */
     isActive(account: Address, keyHash: Hex): Promise<boolean>;
     /**
      * Where to encrypt to this account, newest first. Revoked and superseded
      * keys are excluded, so `keys[0]` is always safe to use.
      *
-     * Pass a `scope` to select one traffic class (e.g. a conversation, or an
-     * inbox); omit it for every scope.
+     * Pass a `scope` to select one traffic class (a conversation, an inbox);
+     * omit it for every scope.
      */
     recipientKeys(account: Address, scope?: Hex): Promise<RegistryKey[]>;
     /** The account's whole key history (revoked included), for audits. */

@@ -32,32 +32,60 @@ permanence, payee-only receive, domain binding, and the differential fuzz
 
 ## Encryption key registry (PKI)
 
-`KeyRegistry` is an on-chain directory of an account's **encryption** public
-keys — keys others use to encrypt to that account. It is a key directory, not a
-signature scheme: publishing, replacing, and revoking a key is an AuthCore
-authorization (`SignatureChecker` → ecrecover for EOAs, ERC-1271 for smart
-accounts), so Sphinc SLH-DSA wallets, Safes, and EOAs all authorize identically.
+`KeyRegistry` is a **permissionless** on-chain directory of an account's
+**encryption** public keys — keys others use to encrypt to that account. It is a
+key directory, not a signature scheme: publishing, replacing, and revoking a key
+is an AuthCore authorization (`SignatureChecker` → ecrecover for EOAs, ERC-1271
+for smart accounts), so Sphinc SLH-DSA wallets, Safes, and EOAs all authorize
+identically.
 
-Design consequences:
+Permissionless by design — there is **no admin, no verifier registry, and no
+kind allowlist**. Only the account itself may publish for itself or revoke its
+own keys. That is the whole authority model:
 
-- **The account cannot prove possession** of an encryption key (it usually does
-  not hold the private half). Authorization is ownership; possession proof is
-  optional and owned by the key kind's verifier.
-- **Key kinds are pluggable**, identified by `keccak256(kind)`. The registry
-  never interprets key bytes — each kind registers an `IKeyVerifier` that
-  defines what "possession" means. Kinds with no verifier are still storable and
-  discoverable; they simply cannot make a possession claim.
-- **Scopes** (`bytes32 scope`, `bytes32(0)` = default) let an account publish
-  keys for specific traffic — the addressable unit a group layer can use.
-- **Discovery prefers the newest**: `recipientKeys` returns active keys newest
-  first, so callers can encrypt to `keys[0]` safely.
+- The registry is a bulletin board, not a trust anchor. It records what an
+  account says its keys are; readers decide what to encrypt to.
+- A key kind cannot be verified by the chain in general: encryption keys have no
+  chain-checkable possession property (the account does not hold the private
+  half), so a verifier hook would only cover the checkable subset while
+  implying the rest are vetted. That implication is the hazard, so the hook is
+  absent.
+- Autoresearched schemes are first-class: a new scheme is usable the moment its
+  naming convention is agreed — no admin action, no upgrade, no gatekeeping.
+- Registering bogus keys is outside the threat model, exactly like publishing a
+  bogus address: it only affects people who chose to encrypt to that account.
 
-Contracts: `KeyRegistry.sol`, `IKeyVerifier.sol`. Tests: `KeyRegistry.t.sol`
-(12) — canonical kind ids, scope filtering, supersede-revokes-atomically,
-revocation permanence, only-the-account, signature required, ERC-1271 contract
-account, unknown kind storable-but-not-provable, verifier delegation, admin gate,
-per-kind disable.
+### Kinds are scoped and pinned by convention
+
+A kind name is a canonical string; its on-chain id is `keccak256(name)`. The
+name carries its provenance and an exact pin, so two tools that follow the
+convention agree on the id without sharing a registry:
+
+| Origin            | Suffix         | Example                        |
+| ----------------- | -------------- | ------------------------------ |
+| a standard        | `.std.<hash>`  | `ml-kem-768.std.nist.fips.203` |
+| a published paper | `.pub.<hash>`  | `my-scheme.pub.0x9f2c…`        |
+| autoresearch      | `.ar.<commit>` | `cell-kem-ar.0x41ab…`          |
+
+The pin names the exact revision of the standard, paper, or commit whose key
+encoding the bytes follow. The registry does not parse or enforce the
+convention — it only hashes the name — but a consumer that cares checks the pin
+itself. (Note the `.ar.` form is hyphenated: `<scheme>-ar.<commit>`.)
+
+### Scopes
+
+Every key names the traffic it serves (`scope`; `bytes32(0)` = the account
+default). Scope is the addressable unit other layers build on — a group
+conversation publishes a key under the conversation's scope, an inbox uses the
+default. Superseding a key retires it atomically, so a reader that always takes
+the newest key never encrypts to a retired one.
+
+Contracts: `KeyRegistry.sol`. Tests: `KeyRegistry.t.sol` (15) — canonical kind
+ids, the pin as part of identity, any kind publishable with no admin,
+scope filtering, supersede-revokes-atomically, revocation permanence,
+no-cross-account writes, signature required, ERC-1271 contract account, empty
+key/kind rejection, duplicate rejection, expired authorization.
 
 The TypeScript client is `@mythdao/contract-api` → `key-registry.ts`
-(`domainSeparator` and `keyHash` pinned equal to the contract by
-`tests/key-registry.test.mjs`).
+(`kindName.std/pub/ar` helpers, `domainSeparator`/`kindIdOf`/`keyHash` pinned
+equal to the contract by `tests/key-registry.test.mjs`).

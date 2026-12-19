@@ -13,4 +13,8 @@ contract MockKeyRegistry is KeyRegistry {
     function digestForTest(bytes32 structHash) external view returns (bytes32) {
         return _authDigest(structHash);
     }
+
+    function accountKeyOf(address account) external pure returns (bytes32) {
+        return _account(account);
+    }
 }

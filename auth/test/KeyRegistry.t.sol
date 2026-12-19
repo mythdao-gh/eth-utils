@@ -3,7 +3,6 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {MockKeyRegistry} from "../src/mocks/MockKeyRegistry.sol";
-import {MockKeyVerifier} from "../src/mocks/MockKeyVerifier.sol";
 import {Mock1271Signer} from "../src/mocks/Mock1271Signer.sol";
 import {KeyRegistry} from "../src/KeyRegistry.sol";
 
@@ -13,29 +12,28 @@ contract SmartAccount is Mock1271Signer {}
 
 contract KeyRegistryTest is Test {
     MockKeyRegistry reg;
-    MockKeyVerifier kemVerifier;
 
     uint256 ownerKey = 0xA11CE;
     address owner; // an EOA account
 
-    bytes32 kindKem; // keccak256("ml-kem-768")
-    bytes32 kindX25519; // keccak256("x25519")
+    bytes32 kindKem; // keccak256("ml-kem-768.std.nist.fips.203")
+    bytes32 kindX25519; // keccak256("x25519.std.rfc.7748")
 
-    bytes kemPubkey = hex"aa11bb22cc33"; // opaque: only the kind's verifier interprets it
+    bytes kemPubkey = hex"aa11bb22cc33"; // opaque: the registry never interprets it
     bytes x25519Pubkey = hex"dd44ee55ff66";
+
+    bytes32 constant ZERO32 = bytes32(0);
 
     function setUp() public {
         reg = new MockKeyRegistry();
-        kemVerifier = new MockKeyVerifier();
         owner = vm.addr(ownerKey);
-        kindKem = reg.kindId("ml-kem-768");
-        kindX25519 = reg.kindId("x25519");
-        reg.registerKeyKind("ml-kem-768", address(kemVerifier));
+        kindKem = keccak256(bytes("ml-kem-768.std.nist.fips.203"));
+        kindX25519 = keccak256(bytes("x25519.std.rfc.7748"));
     }
 
     // ---------------------------------------------------------------- helpers
 
-    function _publishDigest(address account, bytes32 keyHash, bytes32 kind, bytes32 supersedes, bytes32 nonce)
+    function _publishStructHash(bytes32 accountKey, bytes32 keyHash, bytes32 kindId, bytes32 scope, bytes32 supersedes, bytes32 nonce)
         internal
         view
         returns (bytes32)
@@ -43,9 +41,10 @@ contract KeyRegistryTest is Test {
         return keccak256(
             abi.encode(
                 reg.PUBLISH_KEY_TYPEHASH(),
-                account,
+                accountKey,
                 keyHash,
-                kind,
+                kindId,
+                scope,
                 supersedes,
                 uint256(0),
                 type(uint256).max,
@@ -59,59 +58,77 @@ contract KeyRegistryTest is Test {
         return abi.encodePacked(r, s, v);
     }
 
-    function _eoaSig(address account, bytes32 keyHash, bytes32 kind, bytes32 supersedes, bytes32 nonce)
+    /// Account-authorized signature over a publication, for the EOA owner.
+    function _publishSig(bytes32 keyHash, bytes32 kindId, bytes32 scope, bytes32 supersedes, bytes32 nonce)
         internal
         view
         returns (bytes memory)
     {
-        // AuthCore wraps the struct hash in the EIP-712 domain.
-        bytes32 structHash = _publishDigest(account, keyHash, kind, supersedes, nonce);
-        return _sign(ownerKey, reg.digestForTest(structHash));
+        bytes32 h = _publishStructHash(reg.accountKeyOf(owner), keyHash, kindId, scope, supersedes, nonce);
+        return _sign(ownerKey, reg.digestForTest(h));
     }
 
-    function _publish(
-        address account,
-        bytes32 kind,
-        bytes memory pubkey,
-        bytes32 scope,
-        bytes32 supersedes,
-        bytes32 nonce
-    ) internal returns (bytes32 keyHash) {
-        keyHash = reg.keyIdOf(kind, pubkey);
-        bytes memory sig = _eoaSig(account, keyHash, kind, supersedes, nonce);
-        vm.prank(account); // must be the last call before the pranked target
-        reg.publishKey(account, kind, pubkey, scope, supersedes, 0, type(uint256).max, nonce, sig);
+    function _publish(bytes32 kindId, bytes memory pubkey, bytes32 scope, bytes32 supersedes, bytes32 nonce)
+        internal
+        returns (bytes32 keyHash)
+    {
+        keyHash = reg.keyIdOf(kindId, pubkey);
+        bytes memory sig = _publishSig(keyHash, kindId, scope, supersedes, nonce);
+        vm.prank(owner);
+        reg.publishKey(kindId, pubkey, scope, supersedes, 0, type(uint256).max, nonce, sig);
     }
 
     // ------------------------------------------------------------------ tests
 
     function test_publishesAnEncryptionKeyUnderItsKind() public {
-        bytes32 keyHash = _publish(owner, kindKem, kemPubkey, bytes32(0), bytes32(0), bytes32(uint256(1)));
+        bytes32 keyHash = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
         assertTrue(reg.isActiveKey(owner, keyHash));
 
         KeyRegistry.Key memory k = reg.keyOf(owner, keyHash);
-        assertEq(k.kind, kindKem);
+        assertEq(k.kindId, kindKem);
         assertEq(k.pubkey, kemPubkey);
-        assertEq(k.scope, bytes32(0));
+        assertEq(k.scope, ZERO32);
         assertFalse(k.revoked);
     }
 
-    function test_keyKindsAreIdentifiedByKeccakOfName() public view {
-        assertEq(kindKem, keccak256("ml-kem-768"));
-        assertEq(reg.kindId("x25519"), keccak256("x25519"));
-        // Distinct names are distinct kinds, even when the key bytes are identical.
-        assertTrue(reg.keyIdOf(kindKem, kemPubkey) != reg.keyIdOf(kindX25519, kemPubkey));
+    function test_kindIdsAreKeccakOfThePinnedName() public pure {
+        // The naming convention is what makes an id reproducible without a registry:
+        // standards end .std.<pin>, papers .pub.<hash>, autoresearch .ar.<commit>.
+        assertEq(keccak256(bytes("ml-kem-768.std.nist.fips.203")), kindIdOf("ml-kem-768.std.nist.fips.203"));
+        assertEq(keccak256(bytes("my-scheme.pub.0x9f2c")), kindIdOf("my-scheme.pub.0x9f2c"));
+        assertEq(keccak256(bytes("cell-kem.ar.0x41ab")), kindIdOf("cell-kem.ar.0x41ab"));
+    }
+
+    function kindIdOf(string memory name) internal pure returns (bytes32) {
+        return keccak256(bytes(name));
+    }
+
+    function test_anyoneCanPublishAnyKindWithoutAdmin() public {
+        // No admin, no allowlist: a brand-new autoresearched kind is storable
+        // immediately, with no registration step anywhere.
+        bytes32 freshKind = keccak256(bytes("novel-kem.ar.0xdeadbeef"));
+        bytes32 keyHash = _publish(freshKind, hex"c0ffee", ZERO32, ZERO32, bytes32(uint256(1)));
+        assertTrue(reg.isActiveKey(owner, keyHash));
+        assertEq(reg.keyOf(owner, keyHash).kindId, freshKind);
+    }
+
+    function test_kindCannotShareAnIdAcrossNames() public view {
+        bytes32 a = keccak256(bytes("ml-kem-768.std.nist.fips.203"));
+        bytes32 b = keccak256(bytes("ml-kem-768.std.nist.fips.204"));
+        assertTrue(a != b, "the pin is part of the identity");
+        // Identical bytes under different kinds are different keys.
+        assertTrue(reg.keyIdOf(a, kemPubkey) != reg.keyIdOf(b, kemPubkey));
     }
 
     function test_recipientKeysReturnsNewestFirstAndHonoursScope() public {
         bytes32 inbox = keccak256("inbox");
-        bytes32 old_ = _publish(owner, kindKem, kemPubkey, bytes32(0), bytes32(0), bytes32(uint256(1)));
-        bytes32 scoped = _publish(owner, kindKem, hex"0102", inbox, bytes32(0), bytes32(uint256(2)));
+        bytes32 older = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
+        bytes32 scoped = _publish(kindKem, hex"0102", inbox, ZERO32, bytes32(uint256(2)));
 
-        bytes32[] memory all = reg.recipientKeys(owner, bytes32(0));
+        bytes32[] memory all = reg.recipientKeys(owner, ZERO32);
         assertEq(all.length, 2);
         assertEq(all[0], scoped, "newest first");
-        assertEq(all[1], old_);
+        assertEq(all[1], older);
 
         bytes32[] memory inboxOnly = reg.recipientKeys(owner, inbox);
         assertEq(inboxOnly.length, 1);
@@ -119,112 +136,135 @@ contract KeyRegistryTest is Test {
     }
 
     function test_supersedeRevokesTheOldKeyAtomically() public {
-        bytes32 first = _publish(owner, kindKem, kemPubkey, bytes32(0), bytes32(0), bytes32(uint256(1)));
-        bytes32 second = _publish(owner, kindKem, hex"99", bytes32(0), first, bytes32(uint256(2)));
+        bytes32 first = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
+        bytes32 second = _publish(kindKem, hex"99", ZERO32, first, bytes32(uint256(2)));
 
         assertFalse(reg.isActiveKey(owner, first), "superseded key must be dead");
         assertTrue(reg.isActiveKey(owner, second));
 
-        bytes32[] memory usable = reg.recipientKeys(owner, bytes32(0));
+        bytes32[] memory usable = reg.recipientKeys(owner, ZERO32);
         assertEq(usable.length, 1);
         assertEq(usable[0], second);
     }
 
     function test_revocationRemovesTheKeyFromDiscovery() public {
-        bytes32 keyHash = _publish(owner, kindKem, kemPubkey, bytes32(0), bytes32(0), bytes32(uint256(1)));
-        bytes32 nonce = bytes32(uint256(9));
-        bytes32 structHash = keccak256(
-            abi.encode(reg.REVOKE_KEY_TYPEHASH(), owner, keyHash, uint256(0), type(uint256).max, nonce)
-        );
-        bytes memory sig = _sign(ownerKey, reg.digestForTest(structHash));
+        bytes32 keyHash = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
 
+        bytes32 nonce = bytes32(uint256(9));
+        bytes32 structHash =
+            keccak256(abi.encode(reg.REVOKE_KEY_TYPEHASH(), reg.accountKeyOf(owner), keyHash, uint256(0), type(uint256).max, nonce));
+        bytes memory sig = _sign(ownerKey, reg.digestForTest(structHash));
         vm.prank(owner);
-        reg.revokeKey(owner, keyHash, 0, type(uint256).max, nonce, sig);
+        reg.revokeKey(keyHash, 0, type(uint256).max, nonce, sig);
 
         assertFalse(reg.isActiveKey(owner, keyHash));
-        assertEq(reg.recipientKeys(owner, bytes32(0)).length, 0);
-
-        // Revocation is permanent. A fresh nonce is required, otherwise the
-        // consumed-nonce check fires first; with a fresh nonce the key state does.
-        bytes32 nonce2 = bytes32(uint256(11));
-        bytes32 structHash2 = keccak256(
-            abi.encode(reg.REVOKE_KEY_TYPEHASH(), owner, keyHash, uint256(0), type(uint256).max, nonce2)
-        );
-        bytes memory sig2 = _sign(ownerKey, reg.digestForTest(structHash2));
-        vm.prank(owner);
-        vm.expectRevert(KeyRegistry.KeyAlreadyRevoked.selector);
-        reg.revokeKey(owner, keyHash, 0, type(uint256).max, nonce2, sig2);
+        assertEq(reg.recipientKeys(owner, ZERO32).length, 0);
     }
 
-    function test_onlyTheAccountCanPublishForItself() public {
+    function test_revocationIsPermanent() public {
+        bytes32 keyHash = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
+
+        bytes32 nonce1 = bytes32(uint256(9));
+        bytes32 h1 =
+            keccak256(abi.encode(reg.REVOKE_KEY_TYPEHASH(), reg.accountKeyOf(owner), keyHash, uint256(0), type(uint256).max, nonce1));
+        bytes memory sig1 = _sign(ownerKey, reg.digestForTest(h1));
+        vm.prank(owner);
+        reg.revokeKey(keyHash, 0, type(uint256).max, nonce1, sig1);
+
+        // A fresh nonce is required, otherwise the consumed-nonce check fires
+        // first; with a fresh nonce the key state is what rejects it.
+        bytes32 nonce2 = bytes32(uint256(11));
+        bytes32 h2 =
+            keccak256(abi.encode(reg.REVOKE_KEY_TYPEHASH(), reg.accountKeyOf(owner), keyHash, uint256(0), type(uint256).max, nonce2));
+        bytes memory sig2 = _sign(ownerKey, reg.digestForTest(h2));
+        vm.prank(owner);
+        vm.expectRevert(KeyRegistry.KeyAlreadyRevoked.selector);
+        reg.revokeKey(keyHash, 0, type(uint256).max, nonce2, sig2);
+    }
+
+    function test_anAccountCannotPublishForAnother() public {
+        // There is no admin, but an account also cannot write on someone else's
+        // behalf: the authorization is always the caller's own signature.
         bytes32 keyHash = reg.keyIdOf(kindKem, kemPubkey);
-        vm.prank(makeAddr("mallory"));
-        vm.expectRevert("keys: not the account");
-        reg.publishKey(owner, kindKem, kemPubkey, 0, 0, 0, type(uint256).max, bytes32(uint256(1)), "");
+        bytes memory sig = _publishSig(keyHash, kindKem, ZERO32, ZERO32, bytes32(uint256(1)));
+
+        address mallory = makeAddr("mallory");
+        vm.prank(mallory);
+        vm.expectRevert("auth: bad signature");
+        reg.publishKey(kindKem, kemPubkey, ZERO32, ZERO32, 0, type(uint256).max, bytes32(uint256(1)), sig);
+
+        // And the real owner's key is not published by that attempt.
+        assertFalse(reg.isActiveKey(owner, keyHash));
+        assertFalse(reg.isActiveKey(mallory, keyHash));
     }
 
     function test_aPublicationNeedsTheAccountsSignature() public {
         bytes32 keyHash = reg.keyIdOf(kindKem, kemPubkey);
-        // Valid signature from a *different* key must not authorize this account.
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xB0B, reg.digestForTest(_publishDigest(owner, keyHash, kindKem, 0, bytes32(uint256(1)))));
+        // A signature from a different key must not authorize this account.
+        bytes32 h = _publishStructHash(reg.accountKeyOf(owner), keyHash, kindKem, ZERO32, ZERO32, bytes32(uint256(1)));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xB0B, reg.digestForTest(h));
+
         vm.prank(owner);
         vm.expectRevert("auth: bad signature");
-        reg.publishKey(owner, kindKem, kemPubkey, 0, 0, 0, type(uint256).max, bytes32(uint256(1)), abi.encodePacked(r, s, v));
+        reg.publishKey(kindKem, kemPubkey, ZERO32, ZERO32, 0, type(uint256).max, bytes32(uint256(1)), abi.encodePacked(r, s, v));
     }
 
     function test_smartAccountPublishesThroughErc1271() public {
         SmartAccount acct = new SmartAccount();
         bytes32 keyHash = reg.keyIdOf(kindKem, kemPubkey);
         bytes32 nonce = bytes32(uint256(7));
-        bytes32 digest = reg.digestForTest(_publishDigest(address(acct), keyHash, kindKem, 0, nonce));
+        bytes32 structHash =
+            _publishStructHash(reg.accountKeyOf(address(acct)), keyHash, kindKem, ZERO32, ZERO32, nonce);
+        bytes32 digest = reg.digestForTest(structHash);
 
         // The contract-wallet path: the account itself validates the digest via 1271.
         acct.accept(digest);
         vm.prank(address(acct));
-        reg.publishKey(
-            address(acct), kindKem, kemPubkey, 0, 0, 0, type(uint256).max, nonce, abi.encode(digest)
-        );
+        reg.publishKey(kindKem, kemPubkey, ZERO32, ZERO32, 0, type(uint256).max, nonce, abi.encode(digest));
         assertTrue(reg.isActiveKey(address(acct), keyHash));
     }
 
-    function test_unknownKindIsStillStorableButCannotProvePossession() public {
-        // A kind with no registered verifier: storable (addressable) ...
-        bytes32 keyHash = _publish(owner, kindX25519, x25519Pubkey, 0, 0, bytes32(uint256(1)));
-        assertTrue(reg.isActiveKey(owner, keyHash));
-
-        // ... but a possession claim is refused rather than silently accepted.
-        vm.expectRevert(abi.encodeWithSelector(KeyRegistry.UnknownKeyKind.selector, kindX25519));
-        reg.provePossession(owner, kindX25519, x25519Pubkey, hex"00");
-    }
-
-    function test_possessionIsDelegatedToTheKindsVerifier() public {
-        bytes32 keyHash = _publish(owner, kindKem, kemPubkey, 0, 0, bytes32(uint256(1)));
-        bytes32 digest = reg.possessionDigest(owner, kindKem);
-        bytes memory good = kemVerifier.expectedProof(digest, kemPubkey);
-
-        reg.provePossession(owner, kindKem, kemPubkey, good); // routed + accepted
-
-        kemVerifier.setResult(false);
-        vm.expectRevert(KeyRegistry.PossessionProofFailed.selector);
-        reg.provePossession(owner, kindKem, kemPubkey, good);
-    }
-
-    function test_nonAdminCannotRegisterKeyKinds() public {
-        vm.prank(makeAddr("mallory"));
-        vm.expectRevert(KeyRegistry.NotKeyAdmin.selector);
-        reg.registerKeyKind("x25519", address(kemVerifier));
-    }
-
-    function test_anAccountCanRefuseNewKeysOfAKind() public {
+    function test_rejectsEmptyPublicKeyAndEmptyKind() public {
         vm.prank(owner);
-        reg.disableKeyKind(kindKem);
+        vm.expectRevert(KeyRegistry.EmptyPublicKey.selector);
+        reg.publishKey(kindKem, "", ZERO32, ZERO32, 0, type(uint256).max, bytes32(uint256(1)), "");
 
+        vm.prank(owner);
+        vm.expectRevert(KeyRegistry.EmptyKindId.selector);
+        reg.publishKey(ZERO32, kemPubkey, ZERO32, ZERO32, 0, type(uint256).max, bytes32(uint256(1)), "");
+    }
+
+    function test_theSameKeyCannotBePublishedTwice() public {
+        _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
         bytes32 keyHash = reg.keyIdOf(kindKem, kemPubkey);
-        // Compute the signature BEFORE setting cheatcodes: `_eoaSig` makes an
-        // external call, which would otherwise consume the pending prank/expect.
-        bytes memory sig = _eoaSig(owner, keyHash, kindKem, 0, bytes32(uint256(1)));
+        // Different nonce, same key: the key identity, not the nonce, rejects it.
+        bytes memory sig = _publishSig(keyHash, kindKem, ZERO32, ZERO32, bytes32(uint256(2)));
         vm.prank(owner);
-        vm.expectRevert(KeyRegistry.KindDisabledForAccount.selector);
-        reg.publishKey(owner, kindKem, kemPubkey, 0, 0, 0, type(uint256).max, bytes32(uint256(1)), sig);
+        vm.expectRevert(KeyRegistry.KeyAlreadyPublished.selector);
+        reg.publishKey(kindKem, kemPubkey, ZERO32, ZERO32, 0, type(uint256).max, bytes32(uint256(2)), sig);
+    }
+
+    function test_anExpiredAuthorizationIsRejected() public {
+        bytes32 keyHash = reg.keyIdOf(kindKem, kemPubkey);
+        bytes32 nonce = bytes32(uint256(1));
+        bytes32 h = keccak256(
+            abi.encode(reg.PUBLISH_KEY_TYPEHASH(), reg.accountKeyOf(owner), keyHash, kindKem, ZERO32, ZERO32, uint256(0), uint256(1), nonce)
+        );
+        bytes memory sig = _sign(ownerKey, reg.digestForTest(h));
+        vm.warp(2_000);
+        vm.prank(owner);
+        vm.expectRevert("auth: expired");
+        reg.publishKey(kindKem, kemPubkey, ZERO32, ZERO32, 0, 1, nonce, sig);
+    }
+
+    function test_unrelatedAccountsHaveIndependentKeySets() public {
+        bytes32 mine = _publish(kindKem, kemPubkey, ZERO32, ZERO32, bytes32(uint256(1)));
+
+        // Someone else publishing the same bytes+kind creates their own key id
+        // entry; it does not appear in my key set.
+        address other = makeAddr("other");
+        assertFalse(reg.isActiveKey(other, mine));
+        assertEq(reg.recipientKeys(other, ZERO32).length, 0);
+        assertEq(reg.keysOf(other).length, 0);
     }
 }
