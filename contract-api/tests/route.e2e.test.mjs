@@ -25,7 +25,7 @@ const KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 const wallets = new Map();  // anvil's pending-nonce lookup is stale — one NonceManager per provider
 function walletFor(p) { if (!wallets.has(p)) wallets.set(p, new NonceManager(new Wallet(KEY, p))); return wallets.get(p); }
 async function waitChainId(port, want) {
-  const p = new JsonRpcProvider(`http://127.0.0.1:${port}`);
+  const p = new JsonRpcProvider(`http://127.0.0.1:${port}`, undefined, { pollingInterval: 50, cacheTimeout: -1 });
   for (let i = 0; i < 100; i++) { try { if (Number((await p.getNetwork()).chainId) === want) return p; } catch {} await new Promise(r => setTimeout(r, 100)); }
   throw new Error("anvil never came up");
 }

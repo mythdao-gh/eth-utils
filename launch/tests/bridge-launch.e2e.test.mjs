@@ -25,11 +25,11 @@ const anvils = [
 async function main() {
   for (const rpc of [RPC_A, RPC_B]) {
     for (let i = 0; i < 50; i++) {
-      try { await new JsonRpcProvider(rpc).getBlockNumber(); break; } catch { await sleep(200); }
+      try { await new JsonRpcProvider(rpc, undefined, { pollingInterval: 50, cacheTimeout: -1 }).getBlockNumber(); break; } catch { await sleep(200); }
     }
   }
-  const providerA = new JsonRpcProvider(RPC_A);
-  const providerB = new JsonRpcProvider(RPC_B);
+  const providerA = new JsonRpcProvider(RPC_A, undefined, { pollingInterval: 50, cacheTimeout: -1 });
+  const providerB = new JsonRpcProvider(RPC_B, undefined, { pollingInterval: 50, cacheTimeout: -1 });
   const walletA = new Wallet(KEY, providerA);
 
   // deploy the mock bridge on A (its fills on B are simulated by the relayer)

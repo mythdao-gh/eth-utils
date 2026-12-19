@@ -46,7 +46,7 @@ async function provider_logs(provider, filter) {
 async function waitChainId(port, want) {
   for (let i = 0; i < 100; i++) {
     try {
-      const p = new JsonRpcProvider(`http://127.0.0.1:${port}`);
+      const p = new JsonRpcProvider(`http://127.0.0.1:${port}`, undefined, { pollingInterval: 50, cacheTimeout: -1 });
       const n = await p.getNetwork();
       if (Number(n.chainId) === want) return p;
     } catch { /* not up yet */ }
