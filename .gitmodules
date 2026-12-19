@@ -1,15 +1,15 @@
 [submodule "auth/lib/forge-std"]
 	path = auth/lib/forge-std
-	url = ../fakeable/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std
 [submodule "auth/lib/openzeppelin-contracts"]
 	path = auth/lib/openzeppelin-contracts
-	url = ../fakeable/lib/openzeppelin-contracts
+	url = https://github.com/OpenZeppelin/openzeppelin-contracts
 [submodule "batchcalls/solidity/lib/forge-std"]
 	path = batchcalls/solidity/lib/forge-std
-	url = ../fakeable/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std
 [submodule "flow/lib/forge-std"]
 	path = flow/lib/forge-std
-	url = ../fakeable/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std
 [submodule "flow/lib/openzeppelin-contracts"]
 	path = flow/lib/openzeppelin-contracts
-	url = ../fakeable/lib/openzeppelin-contracts
+	url = https://github.com/OpenZeppelin/openzeppelin-contracts

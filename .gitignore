@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+out/
+cache/
+Cargo.lock.bak
+
+# rig/risc0 build artifacts
+*.rlib
+*.rmeta
