@@ -8,5 +8,7 @@ Cargo.lock.bak
 *.rlib
 *.rmeta
 
-# contract-api ships its compiled dist so git-pinned consumers need no build.
+# contract-api and messaging ship their compiled dist so git-pinned consumers
+# need no build step.
 !contract-api/dist/
+!messaging/dist/

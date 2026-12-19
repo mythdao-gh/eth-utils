@@ -69,6 +69,15 @@ importers:
         specifier: ^6.17.0
         version: 6.17.0(bufferutil@4.2.0)(utf-8-validate@5.0.10)
 
+  messaging:
+    dependencies:
+      '@mythdao/contract-api':
+        specifier: workspace:*
+        version: link:../contract-api
+      ethers:
+        specifier: ^6.17.0
+        version: 6.17.0(bufferutil@4.2.0)(utf-8-validate@5.0.10)
+
   private-rail:
     dependencies:
       '@railgun-community/shared-models':
