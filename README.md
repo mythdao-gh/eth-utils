@@ -11,6 +11,21 @@ One repo, three packages:
 History: `contract-api/` and `batchcalls/` were subtree-imported from their
 standalone repos (full history preserved); those repos are archived.
 
+## Clean checkout
+
+Build artifacts and `node_modules` are not in this repository's history. Install
+and build before running the suites, and compile the forge projects that the
+e2e tests read artifacts from:
+
+```sh
+(cd encoding && npm ci --legacy-peer-deps && npm run build)
+(cd contract-api && npm ci --legacy-peer-deps && npm run build)
+(cd flow && forge build)   # contract-api multichain/route e2e tests read flow/out
+```
+
+The Rust crates under `contract-api/rust` and `launch/rust` build with their own
+`cargo test`; set `CARGO_TARGET_DIR` to keep `target/` out of the tree.
+
 ## Gates
 
 `scripts/gate.sh` runs everything: contract-api `node --test` (45),
