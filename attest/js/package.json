@@ -1,0 +1,11 @@
+{
+  "name": "@mythdao/attest-js",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0"
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "myth-attest"
+description = "Generic proof-batch statement id and canonical batch digest (pure, no_std-safe)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sha3 = { version = "0.12", default-features = false }

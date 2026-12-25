@@ -6,6 +6,7 @@ One repo, three packages:
 |---|---|
 | `contract-api/` | `@mythdao/contract-api` — on-chain interaction contexts (direct, Multicall3, smart-wallet), counterfactual CREATE2 deploys, RAILGUN host plumbing, signers + **auth envelopes** (EIP-712 builders for every signer scheme), dispatch codegen, IPFS publish. |
 | `batchcalls/` | Schema-driven typed batch-call generator: one `batchops.toml` → Rust (guest-safe) + JS + Solidity executors, headerless minimal-calldata programs, Steel/proof-guarded entrypoints, `runBatchWithAuthorization` authorized twin. |
+| `attest/` | Generic proof batching + attestation: `AttestationHub` (one outer proof attests a set of statements), `IAttestationVerifier` adapters (Ziren compact-shrink, leanVM stage-3), `AttestationGate` for consumers, the canonical `batchDigest` in Solidity/JS/Rust, and a Ziren aggregate-proof guest/host. Hash-based throughout. |
 | `auth/` | The authorization library: `AuthCore` (ERC-7201 EIP-712 domain + nonce registry, SignatureChecker-uniform verification — EOAs ecrecover, smart accounts answer 1271 with any scheme incl. 7,856-byte SLH-DSA) and `AuthToken` (EIP-3009-shaped `transferWithAuthorization` / `receiveWithAuthorization` / `approveWithAuthorization` / `cancelAuthorization`). |
 
 History: `contract-api/` and `batchcalls/` were subtree-imported from their

@@ -12,3 +12,6 @@ Cargo.lock.bak
 # need no build step.
 !contract-api/dist/
 !messaging/dist/
+
+# attest js test deps are resolved by a local symlink during development
+attest/js/node_modules

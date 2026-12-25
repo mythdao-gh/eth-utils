@@ -1,0 +1,113 @@
+# @mythdao/attest — generic proof batching and attestation
+
+One generic, messaging-agnostic outer proof attests a **set of statements**;
+one Ethereum contract records the set; consumer contracts trust the hub.
+Users submit through one shared batcher, so attribution on chain is to the
+batcher, not the individual prover.
+
+Everything is **hash-based**: the outer proof is a Ziren compact shrink
+(WHIR/Keccak-256, no pairing, no trusted setup) or a leanVM stage-3 proof
+(Keccak-GKR / LogUp-GKR / WHIR over a prime field). No Groth16, no PLONK, no
+trusted setup anywhere in this package.
+
+## Model
+
+```
+statement   = (programId: bytes32, statementDigest: bytes32)
+statementId = keccak256(abi.encode(programId, statementDigest))
+batchDigest = keccak256(abi.encode(BATCH_DOMAIN, sorted(unique(statementId))))
+BATCH_DOMAIN = keccak256("mythdao.attest.batch.v1")
+```
+
+- `programId` names the backend program (a Ziren vkey digest, a leanVM
+  program's fixed roots, ...).
+- `statementDigest` is the 32-byte digest of what the inner proof attests to.
+- `batchDigest` is a set commitment: sorted and deduplicated, so order and
+  repetition do not matter and two batchers over the same set agree.
+
+The **same digest** is computed by:
+
+| Language | File | Function |
+| --- | --- | --- |
+| Solidity | `src/AttestationHub.sol` | `batchDigestOf(Statement[])` |
+| JS/TS | `js/index.mjs` | `batchDigest(statements)` |
+| Rust (no_std) | `rust/attest-core` | `myth_attest::batch_digest` |
+
+A pinned cross-language vector guards all three:
+`programId = 0x11…11`, digests `0xaa…aa` / `0xbb…bb` →
+`batchDigest = 0xc8f0d0702b3db37e8f3dc52b6a89563f39182e659170ccb9e2b7d8af8be91aef`.
+
+## Contracts (`src/`)
+
+- `IAttestationVerifier` — the pluggable seam: `verify(batchDigest, attestation) → bool`
+  (a `view`; hash-based backends only).
+- `AttestationHub` — `attest(batchDigest, statements, attestation)`:
+  verifies through the configured backend, recomputes the digest from the
+  supplied set (so the recorded set is exactly what the proof proves), and
+  records every statement as attested. `isAttested(programId, statementDigest)`,
+  `recordOf`, `batchDigestOf`, `statementId2`. Owner can switch the backend.
+- `AttestationGate` — a base for consumer contracts: `_requireAttested(digest)`
+  against the configured `(hub, programId)`. With no hub configured the gate is
+  open (fail-open to the current committed-list behaviour, K-4 style).
+- `ZirenCompactShrinkAttestationVerifier` — Ziren backend adapter: calls the
+  measured compact-shrink terminal with `programVKey` and
+  `sha256(batchDigest)` (the aggregator guest commits the 32 raw bytes with
+  `commit_slice`, so Ziren's public-values digest is `sha256(batchDigest)`).
+- `LeanVmStage3AttestationVerifier` — leanVM backend adapter (interface only;
+  leanVMSolidity's repository has no LICENSE file, so the deployed verifier
+  address is config). `pubIn0/pubIn1 = le_u128(keccak256(iv || batchDigest))`
+  halves (relaned's convention, verified on the dev16k fixture). Reverts from
+  `verifyStage3` are treated as "not attested". Roots and IV are pinned config.
+
+## Rust aggregator (Ziren backend)
+
+`rust/attest-ziren-guest` + `rust/attest-ziren-host`:
+
+- Guest reads `Vec<(programId, statementDigest)>` and calls
+  `verify_zkm_proof` for each (the deferred-proof syscall folds each
+  `(vk_hash, pv_digest)` into `DEFERRED_PROOFS_DIGEST`; the recursion layer
+  cryptographically checks every carried compressed proof against its vkey and
+  committed-value digest), then commits the 32-byte `batchDigest` with
+  `commit_slice`.
+- Host builds the stdin (`write_proof` for each inner compressed proof), runs
+  the aggregator, and — with `ZIREN_PROVE=1` — proves and natively verifies the
+  compressed aggregate proof.
+
+Run:
+
+```sh
+. ~/.zkm-toolchain/env
+cd rust/attest-ziren-host && cargo run --release            # execute only
+ZIREN_PROVE=1 cargo run --release                           # prove + verify
+```
+
+Measured: the aggregate guest executed 409,379 instructions over two inner
+Ziren proofs and committed the expected `batchDigest`.
+
+## A leanVM backend (pluggable sibling)
+
+`LeanVmStage3AttestationVerifier` accepts a leanVM stage-3 proof whose free
+public input is `(pubIn0, pubIn1)` derived from `batchDigest` as `pi`. The
+prover pipeline (leanVMSolidity's `prove_stage3`, ~4.5 min locally) and the
+vendored verifier live in `relaned`'s risc0-verify work; this repo holds only
+the interface and adapter. The wrapped inner program's shape is fixed at
+kbc=6/64 slots, which is enough for a generic batch statement because only the
+`pi` slot is used.
+
+## Messaging integration
+
+`@mythdao/messaging` (separate repo) has the K-4 `ProofConfig` /
+`onchainProofGate`. A hub-backed gate is a thin variant: instead of verifying a
+wire directly, it asks `hub.isAttested(programId, statementDigest)` where
+`statementDigest` is the K-4 statement digest (`sha256(encodeBatchStatement)`).
+`GroupRegistry` can gain an optional `(hub, programId)` config so
+`commitFullBatch` requires the statement attested; a zero config keeps the
+current path. Neither is required for the generic layer to work.
+
+## Tests
+
+```sh
+cd attest && forge test          # 14 Solidity tests
+cd attest/js && node --test test/ # 4 JS tests (needs ethers resolvable)
+cd attest/rust && cargo test      # 3 Rust core tests
+```

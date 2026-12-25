@@ -9,6 +9,7 @@ packages:
   - private-rail
   - messaging
   - batchcalls/js
+  - attest/js
 
 blockExoticSubdeps: false
 
