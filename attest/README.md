@@ -87,8 +87,25 @@ Measured: the aggregate guest executed 413,497 instructions over two inner
 Ziren proofs and committed the expected `batchDigest`. `ZIREN_SHRINK=1`
 additionally produces and exports the hash-based on-chain proof: compact shrink
 over WHIR with Keccak-256 (`CompactShrink<Keccak256Suite>`), written to
-`ZIREN_EXPORT_DIR/aggregate_shrink.bin`. That path is heavy (~30 min of WHIR
-grinding). Ziren is pinned to `#1e4e4ec` in the three Cargo manifests.
+`ZIREN_EXPORT_DIR/aggregate_shrink.bin`. That path is heavy (~48 min wall, ~20 cores). Ziren is pinned to `#1e4e4ec` in
+the three Cargo manifests.
+
+Measured aggregate proof (two inner proofs, batch digest
+`ce088fae…44d7ca`, aggregator programVKey
+`0x0098ef1c…63996c4`):
+
+| step | result |
+| --- | --- |
+| execute | 413,497 instructions |
+| compressed prove | natively verified |
+| compact shrink (Keccak-256/WHIR) | natively verified, 398,338-byte packet (`vectors/aggregate_shrink.bin`) |
+| public values | exactly the 32-byte batch digest |
+| `sha256(public values)` | `0x0f04a712…b7f2195` — what the adapter passes as outputDigest |
+
+The on-chain terminal check reuses the K-1 OPSuccinct `ziren-shrink-verifier`
+build (recipe in messaging `docs/ZIREN-K-SERIES.md`); that build lived in
+`/tmp` and is not currently provisioned, so the Anvil verify transaction over
+this packet is the remaining step.
 
 ## A leanVM backend (pluggable sibling)
 
@@ -109,6 +126,20 @@ wire directly, it asks `hub.isAttested(programId, statementDigest)` where
 `GroupRegistry` can gain an optional `(hub, programId)` config so
 `commitFullBatch` requires the statement attested; a zero config keeps the
 current path. Neither is required for the generic layer to work.
+
+## Binding (why a batcher cannot lie)
+
+- The hub recomputes `batchDigestOf(statements)` and requires it equal the
+  proven `batchDigest`, so the recorded `(programId, statementDigest)` list is
+  exactly what the outer proof commits to.
+- In the Ziren aggregator the guest derives `vk_words` from each statement's
+  `programId` (`ziren_vk_words`, the inverse of Ziren's `koalabears_to_bn254`)
+  and calls `verify_zkm_proof(vk_words, statementDigest)`. The recursion layer
+  then checks each carried proof's vkey hash equals `vk_words` and its
+  committed-value digest equals `statementDigest`; a mismatched pair fails the
+  outer proof, not just the guest's own word.
+- `AttestationHub` is permissionless (anyone may submit), so the proof — not
+  the submitter — is the trust anchor. The owner only sets the verifier.
 
 ## Tests
 
