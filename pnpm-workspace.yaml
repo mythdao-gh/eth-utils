@@ -1,6 +1,7 @@
-# eth-utils is itself a pnpm workspace so the packages can be developed together
-# (contract-api depends on encoding at source level). External consumers do NOT
-# clone this repo: they pin a commit via `github:mythdao-gh/eth-utils#<sha>&path:/<pkg>`.
+# eth-utils is itself a pnpm workspace so the packages can be developed
+# together (contract-api depends on encoding at source level). External
+# consumers do NOT clone this repo: they pin a commit via
+# `github:mythdao-gh/eth-utils#<sha>&path:/<pkg>`.
 packages:
   - contract-api
   - encoding
@@ -12,6 +13,22 @@ packages:
   - attest/js
 
 blockExoticSubdeps: false
+
+# Supply-chain hardening (pnpm >= 10.21): refuse any package version published
+# less than 7 days ago (10080 minutes), and refuse an install that would
+# downgrade a version the registry already served. blockExoticSubdeps stays
+# false on purpose: every @mythdao/* dependency is a git-hosted subdirectory
+# package (eth/README.md "Dependency model").
+minimumReleaseAge: 10080
+
+# no-downgrade rejects 4 transitive pins already in pnpm-lock.yaml (see the PR
+# body). Excluded by name so the policy still guards everything else.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - "@noble/ed25519@1.7.5"
+  - "@noble/secp256k1@1.7.2"
+  - "@railgun-community/waku-broadcaster-client-web@10.0.1"
+  - "undici-types@6.19.8"
 
 allowBuilds:
   '@railgun-community/waku-broadcaster-client-web': true
