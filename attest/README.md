@@ -19,8 +19,10 @@ batchDigest = keccak256(abi.encode(BATCH_DOMAIN, sorted(unique(statementId))))
 BATCH_DOMAIN = keccak256("mythdao.attest.batch.v1")
 ```
 
-- `programId` names the backend program (a Ziren vkey digest, a leanVM
-  program's fixed roots, ...).
+- `programId` names the backend program. For Ziren it **is** the program's
+  `programVKey` (`vk.bytes32()`, 248 bits in a 32-byte word) — the same value
+  the on-chain compact-shrink terminal takes — so there is one identifier
+  across the hub, the attestation adapter, and the verifier argument.
 - `statementDigest` is the 32-byte digest of what the inner proof attests to.
 - `batchDigest` is a set commitment: sorted and deduplicated, so order and
   repetition do not matter and two batchers over the same set agree.
@@ -81,8 +83,12 @@ cd rust/attest-ziren-host && cargo run --release            # execute only
 ZIREN_PROVE=1 cargo run --release                           # prove + verify
 ```
 
-Measured: the aggregate guest executed 409,379 instructions over two inner
-Ziren proofs and committed the expected `batchDigest`.
+Measured: the aggregate guest executed 413,497 instructions over two inner
+Ziren proofs and committed the expected `batchDigest`. `ZIREN_SHRINK=1`
+additionally produces and exports the hash-based on-chain proof: compact shrink
+over WHIR with Keccak-256 (`CompactShrink<Keccak256Suite>`), written to
+`ZIREN_EXPORT_DIR/aggregate_shrink.bin`. That path is heavy (~30 min of WHIR
+grinding). Ziren is pinned to `#1e4e4ec` in the three Cargo manifests.
 
 ## A leanVM backend (pluggable sibling)
 
@@ -107,7 +113,15 @@ current path. Neither is required for the generic layer to work.
 ## Tests
 
 ```sh
-cd attest && forge test          # 14 Solidity tests
+cd attest && forge test           # 14 Solidity tests
 cd attest/js && node --test test/ # 4 JS tests (needs ethers resolvable)
-cd attest/rust && cargo test      # 3 Rust core tests
+cd attest/rust && cargo test      # 4 Rust core tests (incl. vk words inverse)
 ```
+
+The leanVM adapter's real end-to-end test lives beside the verifier it tests,
+in relaned: `tools/risc0-verify/evm/test/AttestAdapter.t.sol` deploys the real
+`Stage3Verifier` (relaned) with the real 145 KB `s3_stmt.bin` fixture and
+checks the adapter accepts the proven statement
+(`0x0a9eee0d…4eb62f`) and refuses any other (`forge test --match-path
+test/AttestAdapter.t.sol`, ~7.56M gas). Keeping the adapter test there avoids
+vendoring leanVMSolidity's unlicensed source into this repo.

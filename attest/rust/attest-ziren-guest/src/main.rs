@@ -16,7 +16,7 @@
 
 extern crate alloc;
 use alloc::vec::Vec;
-use myth_attest::batch_digest;
+use myth_attest::{batch_digest, ziren_vk_words};
 use zkm_zkvm::io::{commit_slice, read};
 use zkm_zkvm::lib::verify::verify_zkm_proof;
 
@@ -37,17 +37,11 @@ pub fn main() {
     for _ in 0..count {
         let program_id = read_fixed::<32>();
         let statement_digest = read_fixed::<32>();
-        // The deferred-proof syscall: `vk_digest` is 8 little-endian u32 words
-        // (the verifying key hash); `pv_digest` is sha256(inner public values).
-        let mut vk_words = [0u32; 8];
-        for (i, w) in vk_words.iter_mut().enumerate() {
-            *w = u32::from_le_bytes([
-                program_id[4 * i],
-                program_id[4 * i + 1],
-                program_id[4 * i + 2],
-                program_id[4 * i + 3],
-            ]);
-        }
+        // `programId` IS the inner program's `programVKey` (vk.bytes32()), the
+        // same 32-byte value the on-chain verifier takes. The deferred-proof
+        // syscall wants its 8 KoalaBear words, the exact inverse of Ziren's
+        // koalabears_to_bn254.
+        let vk_words = ziren_vk_words(&program_id);
         verify_zkm_proof(&vk_words, &statement_digest);
         pairs.push((program_id, statement_digest));
     }

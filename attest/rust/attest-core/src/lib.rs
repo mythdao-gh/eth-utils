@@ -30,6 +30,33 @@ pub fn statement_id(program_id: &[u8; 32], statement_digest: &[u8; 32]) -> [u8; 
     keccak256(&buf)
 }
 
+/// The 8 KoalaBear words of a Ziren verifying key from the 32-byte
+/// `programVKey` (`vk.bytes32()`), the exact inverse of Ziren's
+/// `koalabears_to_bn254`: `value = sum_i word[i] * 2^(31*(7-i))`.
+///
+/// `programId` and `programVKey` are the same value, so the hub's statement key,
+/// the attestation adapter's program key, and the on-chain verifier argument
+/// are one identifier. Panics on the top byte being non-zero (a valid key is a
+/// 248-bit value in a 32-byte word).
+pub fn ziren_vk_words(program_id: &[u8; 32]) -> [u32; 8] {
+    assert!(program_id[0] == 0, "programVKey exceeds 248 bits");
+    // Interpret the 31-byte tail as a big-endian 248-bit integer and peel off
+    // 31-bit limbs from the least significant end.
+    let mut rem = [0u8; 31];
+    rem.copy_from_slice(&program_id[1..]);
+    let mut words = [0u32; 8];
+    for slot in words.iter_mut().rev() {
+        let mut acc: u64 = 0;
+        for b in rem.iter_mut() {
+            let cur = (acc << 8) | u64::from(*b);
+            *b = (cur / (1 << 31)) as u8;
+            acc = cur % (1 << 31);
+        }
+        *slot = acc as u32;
+    }
+    words
+}
+
 /// Sort ascending, then deduplicate.
 pub fn sort_unique(ids: &[[u8; 32]]) -> ([[u8; 32]; 64], usize) {
     let mut out = [[0u8; 32]; 64];
@@ -114,6 +141,53 @@ mod tests {
             let _ = write!(s, "{x:02x}");
         }
         s
+    }
+
+    #[test]
+    fn ziren_vk_words_round_trips_koalabears_to_bn254() {
+        // Reference: Ziren's koalabears_to_bn254 = fold(word * 2^31 + next).
+        let words = [3u32, 0x7fffffff, 1, 0x7abcde, 0, 2, 0x1234567, 0x0ffffff];
+        let mut value = [0u8; 32];
+        let mut carry_words = [0u32; 8];
+        for (i, w) in words.iter().enumerate() {
+            carry_words[i] = *w;
+        }
+        // Build the big integer by repeated multiply-by-2^31 and add.
+        let mut limbs = [0u64; 9]; // base 2^31 limbs, little-endian
+        for w in carry_words.iter() {
+            let mut carry = 0u64;
+            for l in limbs.iter_mut() {
+                let v = (*l) * (1u64 << 31) + carry;
+                *l = v & ((1u64 << 31) - 1);
+                carry = v >> 31;
+            }
+            limbs[0] = (limbs[0] + u64::from(*w)) & ((1u64 << 31) - 1);
+            let mut c2 = u64::from(*w) >> 31;
+            let mut idx = 1;
+            while c2 > 0 && idx < limbs.len() {
+                let v = limbs[idx] + c2;
+                limbs[idx] = v & ((1u64 << 31) - 1);
+                c2 = v >> 31;
+                idx += 1;
+            }
+        }
+        // Pack limbs into 32 bytes big-endian.
+        let mut bits = [0u8; 32];
+        for (i, l) in limbs.iter().enumerate().take(8) {
+            let v = *l as u128;
+            let bit = 31 * i;
+            for b in 0..31 {
+                if v >> b & 1 == 1 {
+                    let pos = bit + b;
+                    let byte = 31 - pos / 8;
+                    bits[byte] |= 1 << (pos % 8);
+                }
+            }
+        }
+        for (i, b) in bits.iter().enumerate() {
+            value[i] = *b;
+        }
+        assert_eq!(ziren_vk_words(&value), words);
     }
 
     #[test]
