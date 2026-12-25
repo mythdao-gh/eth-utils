@@ -1,0 +1,41 @@
+{
+  "name": "@railgun-community/wallet",
+  "version": "11.3.5",
+  "description": "Vendored dist (patched for pnpm trustPolicy no-downgrade; see railgun-vendor/README.md)",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitlab.com/railgun-protocol/community/wallet.git"
+  },
+  "dependencies": {
+    "@graphql-mesh/cache-localforage": "^0.93.1",
+    "@graphql-mesh/cross-helpers": "^0.3.4",
+    "@graphql-mesh/graphql": "^0.93.1",
+    "@graphql-mesh/http": "^0.93.1",
+    "@graphql-mesh/merger-bare": "^0.93.1",
+    "@graphql-mesh/merger-stitching": "^0.93.1",
+    "@graphql-mesh/runtime": "^0.93.1",
+    "@graphql-mesh/store": "^0.93.1",
+    "@graphql-mesh/types": "^0.93.1",
+    "@graphql-mesh/utils": "^0.93.1",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@railgun-community/engine": "^9.9.1",
+    "@railgun-community/shared-models": "^8.2.3",
+    "@whatwg-node/fetch": "^0.8.4",
+    "assert": "2.0.0",
+    "axios": "1.7.2",
+    "brotli": "^1.3.3",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "3.12.0",
+    "ethereum-cryptography": "^2.0.0",
+    "ethers": "6.14.3",
+    "events": "3.3.0",
+    "graphql": "^16.6.0",
+    "stream-browserify": "3.0.0"
+  }
+}

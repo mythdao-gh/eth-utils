@@ -38,8 +38,8 @@
     "test": "node --test tests/"
   },
   "peerDependencies": {
-    "@railgun-community/waku-broadcaster-client-web": "^10.0.1",
-    "@railgun-community/wallet": "^11.2.0",
+    "@railgun-community/waku-broadcaster-client-web": "10.0.1",
+    "@railgun-community/wallet": "11.3.5",
     "@safe-global/safe-deployments": "^1.37.65",
     "ethers": "^6.17.0",
     "svelte": "^5.57.2"
@@ -59,16 +59,16 @@
     }
   },
   "dependencies": {
-    "@railgun-community/engine": "*",
-    "@railgun-community/shared-models": "*",
-    "@railgun-community/waku-broadcaster-client-web": "^10.0.1",
+    "@railgun-community/engine": "9.9.1",
+    "@railgun-community/shared-models": "8.2.3",
+    "@railgun-community/waku-broadcaster-client-web": "10.0.1",
     "ethers": "^6.17.0",
     "level-js": "*",
     "localforage": "*",
     "@mythdao/flow-encoding": "github:mythdao-gh/eth-utils#5e5c1f352a177253557eec97ee4f8951301b575f&path:/encoding"
   },
   "devDependencies": {
-    "@railgun-community/wallet": "^11.2.0",
+    "@railgun-community/wallet": "11.3.5",
     "@safe-global/safe-deployments": "^1.37.64",
     "m3-svelte": "^7.2.1",
     "svelte": "^5.57.3",

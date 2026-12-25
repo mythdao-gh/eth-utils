@@ -4,6 +4,7 @@
 # `github:mythdao-gh/eth-utils#<sha>&path:/<pkg>`.
 packages:
   - contract-api
+  - railgun-vendor/*
   - encoding
   - extbuild
   - launch
@@ -21,18 +22,14 @@ blockExoticSubdeps: false
 # package (eth/README.md "Dependency model").
 minimumReleaseAge: 10080
 
-# no-downgrade rejects 4 transitive pins already in pnpm-lock.yaml (see the PR
-# body). Excluded by name so the policy still guards everything else.
+# undici-types@6.19.8 is the one remaining transitive pin no-downgrade rejects
+# (types-only, pulled by @types/node). Excluded by name so the policy still
+# guards everything else.
 trustPolicy: no-downgrade
 trustPolicyExclude:
-  - "@noble/ed25519@1.7.5"
-  - "@noble/secp256k1@1.7.2"
-  - "@railgun-community/waku-broadcaster-client-web@10.0.1"
   - "undici-types@6.19.8"
 
 allowBuilds:
-  '@railgun-community/waku-broadcaster-client-web': true
-  '@railgun-community/wallet': true
   blake-hash: true
   bufferutil: true
   es5-ext: true
@@ -45,3 +42,10 @@ allowBuilds:
 
 overrides:
   "@mythdao/flow-encoding": "workspace:*"
+  # Vendored RAILGUN chain (patched off unattested noble 1.x / waku pins).
+  "@railgun-community/engine": "workspace:*"
+  "@railgun-community/shared-models": "workspace:*"
+  "@railgun-community/wallet": "workspace:*"
+  "@railgun-community/waku-broadcaster-client-web": "workspace:*"
+  "@waku/enr": "workspace:*"
+  "@noble/post-quantum": "workspace:*"

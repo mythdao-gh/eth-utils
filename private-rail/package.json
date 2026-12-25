@@ -3,9 +3,20 @@
   "version": "0.0.1",
   "type": "module",
   "description": "Versioned sidecar hosting the RAILGUN engine for non-TS consumers (Rust gkgo-contract-api, gkgo-launch). JSON-RPC over stdio; the schema version is the contract.",
-  "exports": { ".": "./src/sidecar.js" },
-  "bin": { "gkgo-private-rail": "./src/cli.js" },
-  "scripts": { "test": "node --test tests/" },
-  "dependencies": { "@railgun-community/wallet": "^11.2.0", "@railgun-community/shared-models": "^8.2.1" },
-  "files": ["src"]
+  "exports": {
+    ".": "./src/sidecar.js"
+  },
+  "bin": {
+    "gkgo-private-rail": "./src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@railgun-community/wallet": "11.3.5",
+    "@railgun-community/shared-models": "8.2.3"
+  },
+  "files": [
+    "src"
+  ]
 }
