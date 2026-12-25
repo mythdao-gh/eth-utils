@@ -7,4 +7,4 @@ license = "CC0-1.0 OR Unlicense OR WTFPL"
 [workspace]
 
 [dependencies]
-zkm-zkvm = { git = "https://github.com/ProjectZKM/Ziren#1e4e4ec775c4f57b74ed7bbb21b3e70f475e0c70", package = "zkm-zkvm" }
+zkm-zkvm = { git = "https://github.com/ProjectZKM/Ziren", rev = "a9322c2810eb4ecde5d833ec85b11e2c6820826a", package = "zkm-zkvm" }

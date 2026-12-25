@@ -87,8 +87,8 @@ Measured: the aggregate guest executed 413,497 instructions over two inner
 Ziren proofs and committed the expected `batchDigest`. `ZIREN_SHRINK=1`
 additionally produces and exports the hash-based on-chain proof: compact shrink
 over WHIR with Keccak-256 (`CompactShrink<Keccak256Suite>`), written to
-`ZIREN_EXPORT_DIR/aggregate_shrink.bin`. That path is heavy (~48 min wall, ~20 cores). Ziren is pinned to `#1e4e4ec` in
-the three Cargo manifests.
+`ZIREN_EXPORT_DIR/aggregate_shrink.bin`. That path is heavy (~48 min wall, ~20 cores). Ziren is pinned to `rev = a9322c2` in
+the three Cargo manifests (the revision the OPSuccinct verifier is built against).
 
 Measured aggregate proof (two inner proofs, batch digest
 `ce088fae…44d7ca`, aggregator programVKey
@@ -98,14 +98,43 @@ Measured aggregate proof (two inner proofs, batch digest
 | --- | --- |
 | execute | 413,497 instructions |
 | compressed prove | natively verified |
-| compact shrink (Keccak-256/WHIR) | natively verified, 398,338-byte packet (`vectors/aggregate_shrink.bin`) |
+| compact shrink (Keccak-256/WHIR) | natively verified, 398,054-byte packet (`vectors/aggregate_shrink.bin`) |
 | public values | exactly the 32-byte batch digest |
-| `sha256(public values)` | `0x0f04a712…b7f2195` — what the adapter passes as outputDigest |
+| `sha256(public values)` | `0x587539dd19834163c70c07ece5af3f79d58bc75a3e8d23c23ee8441686e99784` — what the adapter passes as outputDigest |
 
-The on-chain terminal check reuses the K-1 OPSuccinct `ziren-shrink-verifier`
-build (recipe in messaging `docs/ZIREN-K-SERIES.md`); that build lived in
-`/tmp` and is not currently provisioned, so the Anvil verify transaction over
-this packet is the remaining step.
+## On-chain verification (measured, 2026-12-25)
+
+The aggregate packet verifies on chain through the hash-based terminal
+(ProjectZKM/OPSuccinct `contracts/ziren-shrink-verifier`, 37 native kernels +
+WHIR tail + closing module; Ziren pinned to the same `a9322c2` revision the
+verifier is built against). Built with `scripts/build-native.py`
+(solc 0.8.30, Python 3.11+ with pycryptodome), measured on a local Osaka Anvil
+with the EIP-7825 cap enforced (`--hardfork osaka --enable-tx-gas-limit`):
+
+| Step | Value |
+| --- | --- |
+| programVKey | `0x00a7da8129a96e35b4dc920850114baed780d22f19b890a1717cb6f0edeb1e70` |
+| output digest (`sha256(batchDigest)`) | `0x587539dd…99784` |
+| packet | 246,750 bytes (raw), 43 contracts deployed |
+| **one-transaction verify** | **15,315,571 gas** (91.3% of the 16,777,216 cap; fits mainnet) |
+| deployment, all modules | 141,407,940 gas |
+| `eth_call` verify | ~19 ms |
+| tx hash | `0x35821a27…bbec` |
+
+Negative checks on the same deployment: tampered packet, wrong `programVKey`
+(`WrongProgramVKey`), and wrong `outputDigest` all revert; the genuine packet
+returns 1 via `eth_call`. The `outputDigest` the on-chain terminal accepted is
+exactly `sha256(batchDigest)`, which is what
+`ZirenCompactShrinkAttestationVerifier.verify` computes from the hub's digest
+— so the adapter's binding is confirmed end to end against a real proof.
+
+Reproduction needs the OPSuccinct checkout (not vendored here; the verifier
+build is generated per proof profile). Recipe: `ziren-shrink-export`'s
+`export_fixture replay <replay-dir> <out> --derived` (the replay dir's
+`shrink.bin`/`application_vk.bin`/`public_values.bin` come from the host's
+export; `src/bin/export-replay.rs` converts the SDK wrapper into that layout),
+then `compile-machine.py`, `scripts/build-native.py --solc <0.8.30>`, and
+`native/measure.py --capped-osaka`.
 
 ## A leanVM backend (pluggable sibling)
 

@@ -116,6 +116,8 @@ fn main() {
         shrink.save(out.join("aggregate_shrink.bin")).expect("save shrink proof");
         std::fs::write(out.join("aggregate_public_values.bin"), shrink.public_values.to_vec())
             .expect("save public values");
+        std::fs::write(out.join("aggregate_vk.bin"), bincode::serialize(&agg_vk).expect("vk"))
+            .expect("save aggregate verifying key");
         println!(
             "exported compact-shrink aggregate to {} (programVKey {}, publicValuesDigest 0x{})",
             out.display(),

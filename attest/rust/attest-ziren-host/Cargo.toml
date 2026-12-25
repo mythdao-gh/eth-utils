@@ -8,8 +8,13 @@ license = "CC0-1.0 OR Unlicense OR WTFPL"
 
 [dependencies]
 myth-attest = { path = "../attest-core" }
-zkm-sdk = { git = "https://github.com/ProjectZKM/Ziren#1e4e4ec775c4f57b74ed7bbb21b3e70f475e0c70", package = "zkm-sdk" }
+zkm-sdk = { git = "https://github.com/ProjectZKM/Ziren", rev = "a9322c2810eb4ecde5d833ec85b11e2c6820826a", package = "zkm-sdk" }
 hex = "0.4"
+bincode = "1.3"
 
 [build-dependencies]
-zkm-build = { git = "https://github.com/ProjectZKM/Ziren#1e4e4ec775c4f57b74ed7bbb21b3e70f475e0c70", package = "zkm-build" }
+zkm-build = { git = "https://github.com/ProjectZKM/Ziren", rev = "a9322c2810eb4ecde5d833ec85b11e2c6820826a", package = "zkm-build" }
+
+[[bin]]
+name = "export-replay"
+path = "src/bin/export-replay.rs"
