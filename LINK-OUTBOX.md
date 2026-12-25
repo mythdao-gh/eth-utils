@@ -46,3 +46,43 @@ New plan (utils/PLAN-donation-routing-and-compartments.md): donation routing to 
 ## For qrly — QUEUED 2026-11-02 (post-reboot; routing+compartments IMPLEMENTED)
 
 The routing+compartments plan is implemented (eth side): (1) DONATION ROUTING — SwapProvider route legs (swap/bridge/settle) in contract-api src/core/route.ts, composeRoute builds swap→bridge→settle flows to a cold wallet; a two-anvil donation-route e2e (deposit→await→settle to a cold wallet) passes. Your part (D-2): a `.route()` builder in qrly over the legs. (2) COMPARTMENTS — utils/guard/CompartmentGuard.sol (Hydra model: register/exec/claimBreak/repair, sealed bounties, exec-lock with repair-from-locked) + SPEC.md (self-contained interface doc — a hydra compartment: your diversity machine reimplements from the spec alone) + a two-module break/shutoff/repair e2e (4/4). The compartment vs hydra-compartment distinction is in ~/AGENTS.md now. Move your Ethereum package to a fully-separate qrly/eth/ (a breakaway compartment).
+
+## For the next eth-utils agent — QUEUED 2026-12-25 (vendor and upgrade the RAILGUN packages)
+
+Found while adding `trustPolicy: no-downgrade` to `eth-utils/pnpm-workspace.yaml`
+(blobvernance B-0). pnpm flags 3 railgun-chain pins as trust downgrades (a later
+version of the package dropped the SLSA provenance an earlier version had —
+"possible package takeover"):
+
+- `@noble/ed25519@1.7.5` — via `@railgun-community/engine@9.9.1` and
+  `@railgun-community/wallet@11.3.5`, both of which require `^1.7.1`. No attested
+  version exists in that range; latest 1.x is 1.7.5. The 2.x/3.x line is attested
+  but has a breaking API (`utils.sha512` is gone; engine uses
+  `utils.sha512`, `Point.fromHex`, `CURVE.l`, `CURVE.n` from 1.x).
+- `@noble/secp256k1@1.7.2` — via `@waku/enr@0.0.33` (`^1.7.1`). Same story.
+- `@railgun-community/waku-broadcaster-client-web@10.0.1` — 10.0.1 is the latest
+  release and is itself unattested (9.0.5–9.2.0-rc.2 were attested; 9.1.3/10.0.0/
+  10.0.1 are not).
+
+So the policy cannot be satisfied by bumping: the parents are at their own latest
+(`engine` 9.9.1, `wallet` 11.3.5, `shared-models` 8.2.3, `waku/enr` 0.0.33) and
+none of them publishes a newer release that moves off the 1.x noble pins.
+
+**Ask: vendor the RAILGUN packages and upgrade them.** Both `contract-api` and
+`private-rail` depend on them, and `contract-api/package.json` currently floats
+`@railgun-community/engine: "*"`, `@railgun-community/shared-models: "*"` (plus
+`^10.0.1` waku, `^11.2.0` wallet dev/peer). The work:
+
+1. Pin exact versions (no `*`) for engine/shared-models/wallet/waku-client.
+2. Vendor them (copy into the repo, or a workspace package) and patch the noble
+   usage onto the attested 2.x/3.x API so the trust downgrades disappear
+   (engine: `ed25519.utils.sha512`, `Point.fromHex`; waku/enr: secp256k1 sync
+   API changes between 1.x and 2.x).
+3. Re-run `pnpm install --lockfile-only --ignore-scripts` so the lockfile's
+   supply-chain policy check passes, then delete the three entries under
+   `trustPolicyExclude` in `eth-utils/pnpm-workspace.yaml` (currently needed
+   because the pins cannot move within their parents' ranges).
+
+Keep `blockExoticSubdeps: false` (git-hosted `@mythdao/*` subdeps need it).
+Branches: `blobvernance/blobs` (eth-utils) already carries the policy + the
+3 exclusions; coordinate before editing that file.
