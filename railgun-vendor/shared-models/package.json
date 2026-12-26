@@ -1,0 +1,17 @@
+{
+  "name": "@railgun-community/shared-models",
+  "version": "8.2.3",
+  "description": "Vendored dist (patched for pnpm trustPolicy no-downgrade; see railgun-vendor/README.md)",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitlab.com/railgun-protocol/community/shared-models.git"
+  },
+  "peerDependencies": {
+    "ethers": "^6.14.3"
+  }
+}

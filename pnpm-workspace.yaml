@@ -1,8 +1,10 @@
-# eth-utils is itself a pnpm workspace so the packages can be developed together
-# (contract-api depends on encoding at source level). External consumers do NOT
-# clone this repo: they pin a commit via `github:mythdao-gh/eth-utils#<sha>&path:/<pkg>`.
+# eth-utils is itself a pnpm workspace so the packages can be developed
+# together (contract-api depends on encoding at source level). External
+# consumers do NOT clone this repo: they pin a commit via
+# `github:mythdao-gh/eth-utils#<sha>&path:/<pkg>`.
 packages:
   - contract-api
+  - railgun-vendor/*
   - encoding
   - extbuild
   - launch
@@ -13,9 +15,21 @@ packages:
 
 blockExoticSubdeps: false
 
+# Supply-chain hardening (pnpm >= 10.21): refuse any package version published
+# less than 7 days ago (10080 minutes), and refuse an install that would
+# downgrade a version the registry already served. blockExoticSubdeps stays
+# false on purpose: every @mythdao/* dependency is a git-hosted subdirectory
+# package (eth/README.md "Dependency model").
+minimumReleaseAge: 10080
+
+# undici-types@6.19.8 is the one remaining transitive pin no-downgrade rejects
+# (types-only, pulled by @types/node). Excluded by name so the policy still
+# guards everything else.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - "undici-types@6.19.8"
+
 allowBuilds:
-  '@railgun-community/waku-broadcaster-client-web': true
-  '@railgun-community/wallet': true
   blake-hash: true
   bufferutil: true
   es5-ext: true
@@ -28,3 +42,10 @@ allowBuilds:
 
 overrides:
   "@mythdao/flow-encoding": "workspace:*"
+  # Vendored RAILGUN chain (patched off unattested noble 1.x / waku pins).
+  "@railgun-community/engine": "workspace:*"
+  "@railgun-community/shared-models": "workspace:*"
+  "@railgun-community/wallet": "workspace:*"
+  "@railgun-community/waku-broadcaster-client-web": "workspace:*"
+  "@waku/enr": "workspace:*"
+  "@noble/post-quantum": "workspace:*"

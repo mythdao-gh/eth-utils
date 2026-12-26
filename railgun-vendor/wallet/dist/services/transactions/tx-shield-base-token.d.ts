@@ -1,0 +1,4 @@
+import { RailgunPopulateTransactionResponse, RailgunTransactionGasEstimateResponse, RailgunERC20Amount, NetworkName, TransactionGasDetails, TXIDVersion } from '@railgun-community/shared-models';
+import { EphemeralAccount } from '../railgun/wallets/ephemeral-account';
+export declare const populateShieldBaseToken: (txidVersion: TXIDVersion, networkName: NetworkName, railgunAddress: string, shieldPrivateKey: string, wrappedERC20Amount: RailgunERC20Amount, gasDetails?: TransactionGasDetails, ephemeralAccount?: EphemeralAccount) => Promise<RailgunPopulateTransactionResponse>;
+export declare const gasEstimateForShieldBaseToken: (txidVersion: TXIDVersion, networkName: NetworkName, railgunAddress: string, shieldPrivateKey: string, wrappedERC20Amount: RailgunERC20Amount, fromWalletAddress: string, ephemeralAccount?: EphemeralAccount) => Promise<RailgunTransactionGasEstimateResponse>;

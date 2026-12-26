@@ -1,0 +1,39 @@
+{
+  "name": "@railgun-community/engine",
+  "version": "9.9.1",
+  "description": "Vendored dist of @railgun-community/engine@9.9.1 (MIT, RAILGUN Contributors). Noble 1.x usage patched onto attested @noble/curves 2.x + @noble/hashes 2.x for pnpm trustPolicy no-downgrade compliance. See railgun-vendor/README.md.",
+  "author": "RAILGUN Contributors",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitlab.com/railgun-protocol/community/engine.git"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^0.4.0",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@railgun-community/circomlibjs": "0.0.8",
+    "@railgun-community/curve25519-scalarmult-wasm": "0.1.5",
+    "@railgun-community/poseidon-hash-wasm": "1.0.3",
+    "@scure/base": "^1.1.1",
+    "abstract-leveldown": "^7.2.0",
+    "browserify-aes": "^1.2.0",
+    "buffer-xor": "^2.0.2",
+    "chai-as-promised": "^7.1.1",
+    "encoding-down": "^7.1.0",
+    "ethereum-cryptography": "^2.0.0",
+    "ethers": "6.14.3",
+    "fast-text-encoding": "^1.0.6",
+    "levelup": "^5.1.1",
+    "msgpack-lite": "^0.1.26"
+  },
+  "react-native": {
+    "@railgun-community/curve25519-scalarmult-wasm": false,
+    "@railgun-community/poseidon-hash-wasm": false,
+    "crypto": false
+  }
+}
