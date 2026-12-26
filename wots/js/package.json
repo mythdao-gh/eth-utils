@@ -1,0 +1,11 @@
+{
+  "name": "@mythdao/wots-c",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "WOTS+C one-time signatures over Keccak-256 (leanXMSS parameters) — the JS signer/verifier",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "scripts": { "test": "node --test test/" },
+  "dependencies": { "@noble/hashes": "^1.8.0" }
+}

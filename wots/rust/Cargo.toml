@@ -1,0 +1,14 @@
+[package]
+name = "myth-wots-c"
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "WOTS+C one-time signatures over Keccak-256 (leanXMSS parameters) — the reference signer/verifier"
+
+[lib]
+name = "wots_c"
+path = "src/lib.rs"
+
+[dependencies]
+sha3 = "0.10"
+hex = "0.4"
