@@ -53,6 +53,23 @@ Rules (all MUST):
    bootstrap owner. A Null default beacon can never register an id (bootstrap
    with Owned, then hand over).
 
+5. **Test fixtures**: because rule 2 gates `registerCore` by the *default*
+   structure, a test that builds a beacon set cannot call `registerCore` as a
+   plain account unless that account owns the default structure. The shipped
+   pattern (autolift's `AutoliftBeacon`, markets' `MarketsFixture`, prawna's
+   `TestBeacon`) is a small helper contract that is the `OwnedStructure` owner
+   at construction (it registers the ids) and then either hands the structure
+   to the test account or exposes a controller-gated `upgrade(id, next)` that
+   calls `setImplementation` — standing in for a passed vote.
+6. **`OwnedAuthority.claim` and migrated cores**: `claim` is keyed by
+   `msg.sender` (the core), so on a **fresh** deploy the `GovernedProxy`
+   constructor's `initData` delegatecall claims atomically with the proxy (the
+   address cannot be front-run). A core migrated **in place** (an existing
+   implementation slot, an already-initialized proxy) cannot run `initialize`
+   again, so it has no callable path to `claim`: use a fresh `GovernedProxy`
+   (preferred whenever nothing is deployed), pre-claim the authority on the
+   core's behalf, or give the core an authority-only `claim` entrypoint.
+
 ## 3. Governance structures
 
 ```
