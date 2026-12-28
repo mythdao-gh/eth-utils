@@ -3,7 +3,7 @@
 One beacon, a set of contracts, a pluggable governance structure — plus the
 signed-vote and committee machinery the futarchy uses to send transactions.
 
-See `SPEC.md` (normative).
+See `spec/SPEC-governance.md` (normative).
 
 ```
 src/MultiBeacon.sol            id => implementation; structure per id (or default); no owner
@@ -27,8 +27,48 @@ src/Initializable7201.sol      per-core initializer helper (onlyInit/reinitializ
 src/GovernedProxyFactory.sol   CREATE2 deploys of GovernedProxy
 js/readGovernedProxy.js        readGovernedProxy(provider, addr) + idOf(name)
 spec/SPEC-governance.md        the normative description
-test/                          forge: 43 tests; js: 5 tests
+test/                          forge: 40 tests; js: 5 tests
 ```
+
+## Migrating a contract to the beacon proxy shape (the proven recipe)
+
+Every wave-1/2 core in the link (markets, fakeable, sphinc-wallet, autolift,
+sc, refuje, attest, flow, guard, blobs, corelay, steel-restole) was moved this
+way — the steps are mechanical:
+
+1. **core**: no owner, no in-core `upgradeTo`/`_authorizeUpgrade`. Storage →
+   an ERC-7201 namespaced slot (compute the slot; never type a literal) +
+   `initialize(...)`; the constructor locks the shared implementation
+   (`_disableInitializers()`, or `Initializable7201`).
+2. **config gate** (what used to be `onlyOwner`): an `authority` seam —
+   `authority` + `bootstrapOwner`; `onlyOwner` normally checks
+   `msg.sender == bootstrapOwner` while `authority == 0`, else
+   `IGovernanceAuthority(authority).isAuthorized(address(this), msg.sender, msg.sig, msg.data)`.
+   Add `setAuthority(address)` (owner-only, one-shot, refuse zero) and make
+   `owner()` return 0 once the gate is handed over. `OwnedAuthority` is the
+   bootstrap authority; in production it is a governance object (an executor or
+   a committee).
+3. **proxy**: `GovernedProxy(beacon, id, initData)`; `initData` is the
+   `initialize(...)` call (atomic with the deploy). `id` =
+   `keccak256(utf8("<repo>.<Contract>"))`.
+4. **beacon**: `MultiBeacon(structure)`; `registerCore(id, impl, proof)` first
+   (one-time, gated by the default structure's `canSetStructure`), then any
+   proxy for that id. Register `bytes32(0)` → the same core if a legacy reader
+   calls the no-arg `implementation()`.
+5. **one beacon per contract** (a set is fine; never register one contract on
+   two beacons).
+6. **read path**: `readGovernedProxy(provider, addr)` → `{beacon, id,
+   implementation, isProxy}` is function-first (`beacon()` 0x59659e90 / `id()`
+   0xaf640d0f), slot fallback; `deploy check` and the Rust `read_gate_code`
+   mirror it.
+7. **address preservation**: only for a live address that must not move — install
+   `BeaconResolver(beacon, id)` in the existing ERC-1967 implementation slot and
+   **never clear it** (a codeless delegatecall succeeds with empty return). A
+   legacy `upgradeTo` then reverts. Nothing deployed ⇒ use a fresh
+   `GovernedProxy` and skip the shim.
+
+The core's state survives a swap because it lives in the proxy; the
+structure's `setImplementation(id, next, proof)` is the only upgrade path.
 
 ## Rules in one line each
 
@@ -51,6 +91,6 @@ test/                          forge: 43 tests; js: 5 tests
 ## Test
 
 ```sh
-forge test             # 43 tests
-node --test js/test-read.mjs   # 3 tests
+forge test             # 40 tests
+node --test js/test-read.mjs   # 5 tests
 ```
