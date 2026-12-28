@@ -4,11 +4,15 @@ pragma solidity ^0.8.24;
 import {IGovernanceOwner} from "./IGovernanceOwner.sol";
 
 /// @title GovernanceExecutor — the futarchy's outflow: a passed decision's batch
-/// @notice Proposals are registered by anyone; a proposal is decided by a
-///         futarchy decision oracle (an `IFutarchyDecider`: the two conditional
-///         markets' verdict). `execute(proposalId)` is permissionless **after**
-///         the decider says pass: it runs the proposal's call batch atomically
-///         (revert-all), once.
+/// @notice A proposal names one or more futarchy decisions (`deciders`) and a
+///         call batch. Anyone may register a proposal (`propose`); anyone may
+///         record a decision's verdict (`record`) once the decision is made;
+///         `execute(proposalId)` is permissionless and runs the batch atomically
+///         (revert-all), once, when the verdict is pass.
+///
+///         Two decision shapes: a single decision (`record(id, pass)`) or a
+///         decision that has already frozen its own verdict (`passed()` on the
+///         decider — a `FutarchyDecision`).
 ///
 ///         The executor's address is the canonical governance owner used
 ///         elsewhere: a `FutarchyStructure`'s owner, a `Committee`'s elector, an
@@ -24,6 +28,8 @@ contract GovernanceExecutor is IGovernanceOwner {
         address decider; // the futarchy decision that judges this proposal
         address proposer;
         Call[] calls;
+        bool decided; // verdict recorded (or the decider is a frozen oracle)
+        bool passed;
         bool executed;
     }
 
@@ -32,17 +38,22 @@ contract GovernanceExecutor is IGovernanceOwner {
     struct Layout {
         mapping(bytes32 => Proposal) proposals;
         bytes32[] ids;
+        uint256 lock; // reentrancy guard
     }
 
     event ProposalCreated(bytes32 indexed id, address indexed decider, address indexed proposer, uint256 callCount);
+    event Decided(bytes32 indexed id, address indexed decider, bool passed);
     event Executed(bytes32 indexed id, address caller);
 
     error UnknownProposal(bytes32 id);
+    error NotDecided(bytes32 id);
     error NotPassed(bytes32 id);
     error AlreadyExecuted(bytes32 id);
     error EmptyBatch();
     error CallFailed(uint256 index, bytes reason);
     error DeciderFailed(bytes32 id);
+    error PayloadMismatch(bytes32 id, bytes32 expected, bytes32 actual);
+    error Reentered();
 
     function _l() private pure returns (Layout storage l) {
         assembly ("memory-safe") {
@@ -67,6 +78,35 @@ contract GovernanceExecutor is IGovernanceOwner {
         emit ProposalCreated(id, decider, msg.sender, calls.length);
     }
 
+    /// @notice Record the verdict of the proposal's decider. Permissionless; the
+    ///         decider is the authority (read by `staticcall`, never writes
+    ///         anything). Re-recording before execution is allowed because a
+    ///         decider that is not yet decided answers `passed() == false` and
+    ///         must be re-read once it is; an executed proposal can no longer
+    ///         be re-recorded.
+    function record(bytes32 id) external {
+        Layout storage l = _l();
+        Proposal storage p = l.proposals[id];
+        if (p.decider == address(0)) revert UnknownProposal(id);
+        if (p.executed) revert AlreadyExecuted(id);
+        (bool ok, bytes memory ret) = p.decider.staticcall(abi.encodeWithSignature("passed()"));
+        if (!ok || ret.length < 32) revert DeciderFailed(id);
+        bool verdict = abi.decode(ret, (bool));
+        // the vote binds the payload: if the decider publishes a payloadHash,
+        // the batch it authorizes must be this batch
+        (bool okp, bytes memory retp) = p.decider.staticcall(abi.encodeWithSignature("payloadHash()"));
+        if (okp && retp.length >= 32) {
+            bytes32 expected = abi.decode(retp, (bytes32));
+            if (expected != bytes32(0)) {
+                bytes32 actual = _callsHash(p.calls);
+                if (expected != actual) revert PayloadMismatch(id, expected, actual);
+            }
+        }
+        p.decided = true;
+        p.passed = verdict;
+        emit Decided(id, p.decider, verdict);
+    }
+
     function proposalCount() external view returns (uint256) {
         return _l().ids.length;
     }
@@ -83,6 +123,14 @@ contract GovernanceExecutor is IGovernanceOwner {
         return _l().proposals[id].executed;
     }
 
+    function decidedOf(bytes32 id) external view returns (bool) {
+        return _l().proposals[id].decided;
+    }
+
+    function passedOf(bytes32 id) external view returns (bool) {
+        return _l().proposals[id].passed;
+    }
+
     /// @notice Run the proposal's batch after the decider says pass. Permissionless.
     /// @param id the proposal
     function execute(bytes32 id) external returns (bytes[] memory results) {
@@ -90,9 +138,11 @@ contract GovernanceExecutor is IGovernanceOwner {
         Proposal storage p = l.proposals[id];
         if (p.decider == address(0)) revert UnknownProposal(id);
         if (p.executed) revert AlreadyExecuted(id);
-        (bool ok, bytes memory ret) = p.decider.staticcall(abi.encodeWithSignature("passed()"));
-        if (!ok || ret.length < 32 || !abi.decode(ret, (bool))) revert NotPassed(id);
+        if (!p.decided) revert NotDecided(id);
+        if (!p.passed) revert NotPassed(id);
 
+        if (l.lock != 0) revert Reentered();
+        l.lock = 1;
         p.executed = true;
         uint256 n = p.calls.length;
         results = new bytes[](n);
@@ -102,7 +152,17 @@ contract GovernanceExecutor is IGovernanceOwner {
             if (!ok2) revert CallFailed(i, ret2);
             results[i] = ret2;
         }
+        l.lock = 0;
         emit Executed(id, msg.sender);
+    }
+
+    /// @notice keccak256(abi.encode(Call[])) — the payload hash a decision binds.
+    function callsHashOf(bytes32 id) external view returns (bytes32) {
+        return _callsHash(_l().proposals[id].calls);
+    }
+
+    function _callsHash(Call[] storage calls) internal view returns (bytes32) {
+        return keccak256(abi.encode(calls));
     }
 
     /// @notice `IGovernanceOwner`: run a single call through the executor.

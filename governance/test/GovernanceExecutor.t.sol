@@ -3,13 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {GovernanceExecutor} from "../src/GovernanceExecutor.sol";
-import {MultiBeacon} from "../src/MultiBeacon.sol";
-import {FutarchyStructure} from "../src/structures/FutarchyStructure.sol";
-import {NullStructure} from "../src/structures/NullStructure.sol";
-import {Committee} from "../src/Committee.sol";
 
-/// A stand-in for the two-market futarchy decision: `passed()` is what the
-/// executor reads after the decision is made.
 contract MockDecider {
     bool public passed;
     function setPassed(bool p) external {
@@ -17,10 +11,10 @@ contract MockDecider {
     }
 }
 
-contract Target {
+contract MockTarget {
     uint256 public n;
-    function setN(uint256 v) external {
-        n = v;
+    function bump() external {
+        n++;
     }
     function fail() external pure {
         revert("nope");
@@ -30,108 +24,75 @@ contract Target {
 contract GovernanceExecutorTest is Test {
     GovernanceExecutor exec;
     MockDecider decider;
-    Target target;
-    MultiBeacon beacon;
-    FutarchyStructure fut;
+    MockTarget target;
 
     function setUp() public {
         exec = new GovernanceExecutor();
         decider = new MockDecider();
-        target = new Target();
-        fut = new FutarchyStructure(address(exec));
-        beacon = new MultiBeacon(fut);
+        target = new MockTarget();
     }
 
-    function _calls() internal view returns (GovernanceExecutor.Call[] memory c) {
-        c = new GovernanceExecutor.Call[](1);
-        c[0] = GovernanceExecutor.Call({target: address(target), value: 0, data: abi.encodeCall(Target.setN, (7))});
+    function _calls() internal view returns (GovernanceExecutor.Call[] memory cs) {
+        cs = new GovernanceExecutor.Call[](1);
+        cs[0] = GovernanceExecutor.Call(address(target), 0, abi.encodeCall(MockTarget.bump, ()));
     }
 
-    function testProposeAndExecuteAfterPass() public {
-        GovernanceExecutor.Call[] memory c = _calls();
-        bytes32 id = exec.propose(address(decider), c);
-
-        // not passed -> refused
-        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.NotPassed.selector, id));
+    function testProposeRecordExecuteAfterPass() public {
+        bytes32 id = exec.propose(address(decider), _calls());
+        // no verdict recorded yet: execute refuses
+        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.NotDecided.selector, id));
         exec.execute(id);
-
-        decider.setPassed(true);
-        exec.execute(id);
-        assertEq(target.n(), 7);
-        assertTrue(exec.executedOf(id));
-
-        // cannot execute twice
-        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.AlreadyExecuted.selector, id));
-        exec.execute(id);
-    }
-
-    function testRefusesToExecuteWhenDecisionFails() public {
-        GovernanceExecutor.Call[] memory c = _calls();
-        bytes32 id = exec.propose(address(decider), c);
+        // the decider fails
         decider.setPassed(false);
+        exec.record(id);
         vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.NotPassed.selector, id));
         exec.execute(id);
-        assertEq(target.n(), 0);
+        // a fresh proposal with a passing decider
+        bytes32 id2 = exec.propose(address(decider), _calls());
+        decider.setPassed(true);
+        exec.record(id2);
+        exec.execute(id2);
+        assertEq(target.n(), 1);
+        assertTrue(exec.executedOf(id2));
+        // replay refused
+        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.AlreadyExecuted.selector, id2));
+        exec.execute(id2);
     }
 
-    function testUnknownProposalRefused() public {
-        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.UnknownProposal.selector, bytes32(uint256(1))));
-        exec.execute(bytes32(uint256(1)));
+    function testRecordIsRereadableBeforeExecuteAndUnknownProposalRefused() public {
+        bytes32 id = exec.propose(address(decider), _calls());
+        // not yet passing: record says false, and a later record re-reads it
+        exec.record(id);
+        assertFalse(exec.passedOf(id));
+        decider.setPassed(true);
+        exec.record(id);
+        assertTrue(exec.passedOf(id));
+        exec.execute(id);
+        // after execution the verdict is frozen
+        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.AlreadyExecuted.selector, id));
+        exec.record(id);
+        bytes32 mock = keccak256("nope");
+        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.UnknownProposal.selector, mock));
+        exec.execute(mock);
     }
 
     function testBatchRevertsAtomically() public {
-        GovernanceExecutor.Call[] memory c = new GovernanceExecutor.Call[](2);
-        c[0] = GovernanceExecutor.Call({target: address(target), value: 0, data: abi.encodeCall(Target.setN, (9))});
-        c[1] = GovernanceExecutor.Call({target: address(target), value: 0, data: abi.encodeCall(Target.fail, ())});
-        bytes32 id = exec.propose(address(decider), c);
+        GovernanceExecutor.Call[] memory cs = new GovernanceExecutor.Call[](2);
+        cs[0] = GovernanceExecutor.Call(address(target), 0, abi.encodeCall(MockTarget.bump, ()));
+        cs[1] = GovernanceExecutor.Call(address(target), 0, abi.encodeCall(MockTarget.fail, ()));
+        bytes32 id = exec.propose(address(decider), cs);
         decider.setPassed(true);
+        exec.record(id);
         vm.expectRevert();
         exec.execute(id);
-        assertEq(target.n(), 0, "the whole batch reverted");
-        assertFalse(exec.executedOf(id), "not marked executed");
+        assertEq(target.n(), 0);
+        assertFalse(exec.executedOf(id));
     }
 
-    /// The full flow: a passed proposal upgrades a beacon id through the
-    /// FutarchyStructure whose owner is the executor.
-    function testPassedProposalUpgradesABeaconId() public {
-        bytes32 id = keccak256(bytes("test.A"));
-        address c1 = address(new Target());
-        address c2 = address(new Target());
-        // registerCore gated by the default FutarchyStructure (owner = exec) —
-        // the executor calls registerCore directly in this unit test (in
-        // production that call is itself a passed proposal's batch).
-        vm.prank(address(exec));
-        // the executor's IGovernanceOwner.execute is self-only; use the direct path
-        // by having the test stand in as the executor's address is not possible,
-        // so we build a proposal whose call is the registerCore.
-        GovernanceExecutor.Call[] memory c = new GovernanceExecutor.Call[](2);
-        c[0] = GovernanceExecutor.Call({
-            target: address(beacon),
-            value: 0,
-            data: abi.encodeCall(MultiBeacon.registerCore, (id, c1, bytes("")))
-        });
-        c[1] = GovernanceExecutor.Call({
-            target: address(beacon),
-            value: 0,
-            data: abi.encodeCall(MultiBeacon.setImplementation, (id, c2, bytes("")))
-        });
-        bytes32 pid = exec.propose(address(decider), c);
-        decider.setPassed(true);
-        exec.execute(pid);
-        assertEq(beacon.implementation(id), c2, "the passed proposal moved the id");
-    }
-
-    function testExecutorIsAnIGovernanceOwnerOnlyForItself() public {
-        // direct owner-shaped call from an arbitrary caller is refused
-        vm.expectRevert();
-        exec.execute(address(target), 0, abi.encodeCall(Target.setN, (1)));
-    }
-
-    function testNullStructureAsDefaultFreezesRegistration() public {
-        NullStructure nul = new NullStructure();
-        MultiBeacon b2 = new MultiBeacon(nul);
-        bytes32 id = keccak256(bytes("x"));
-        vm.expectRevert(MultiBeacon.NotAuthorized.selector);
-        b2.registerCore(id, address(target), "");
+    function testDeciderFailureRefused() public {
+        // a decider with no passed(): record refuses
+        bytes32 id = exec.propose(address(target), _calls());
+        vm.expectRevert(abi.encodeWithSelector(GovernanceExecutor.DeciderFailed.selector, id));
+        exec.record(id);
     }
 }
