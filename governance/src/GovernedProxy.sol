@@ -31,12 +31,13 @@ contract GovernedProxy {
             sstore(bs, beacon_)
             sstore(is_, id_)
         }
+        // An unregistered id (typo / deploy-order mistake) must not silently
+        // "succeed": delegatecall to a codeless address returns ok=true with
+        // empty returndata, leaving an uninitialized core (or a proxy whose every
+        // call is a silent no-op). Check it whatever initData is.
+        address impl = IMultiBeacon(beacon_).implementation(id_);
+        if (impl == address(0)) revert UnknownId(id_);
         if (initData.length > 0) {
-            address impl = IMultiBeacon(beacon_).implementation(id_);
-            // An unregistered id (typo / deploy-order mistake) must not silently
-            // "succeed": delegatecall to a codeless address returns ok=true with
-            // empty returndata, leaving an uninitialized core.
-            if (impl == address(0)) revert UnknownId(id_);
             (bool ok, bytes memory reason) = impl.delegatecall(initData);
             if (!ok) revert InitFailed(reason);
         }
@@ -76,6 +77,11 @@ contract GovernedProxy {
     fallback() external payable {
         (address b, bytes32 i) = _beaconAndId();
         address impl = IMultiBeacon(b).implementation(i);
+        // A zero implementation means the id is unregistered (or the beacon is
+        // wrong). delegatecall to a codeless address SUCCEEDS with empty
+        // returndata, so a missing check turns every call into a silent no-op —
+        // a consumer reading an empty return as success would be fooled.
+        if (impl == address(0)) revert UnknownId(i);
         assembly ("memory-safe") {
             calldatacopy(0, 0, calldatasize())
             let ok := delegatecall(gas(), impl, 0, calldatasize(), 0, 0)

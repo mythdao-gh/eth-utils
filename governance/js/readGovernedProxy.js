@@ -26,22 +26,49 @@ export async function readGovernedProxy(provider, addr) {
     return r;
   };
   const call = async (to, data) => {
-    if (provider.call) return await provider.call({ to, data });
-    return await provider.request({ method: "eth_call", params: [{ to, data }, "latest"] });
+    try {
+      if (provider.call) return await provider.call({ to, data });
+      return await provider.request({ method: "eth_call", params: [{ to, data }, "latest"] });
+    } catch {
+      return null;
+    }
+  };
+  const asAddress = (word) => {
+    if (!word) return null;
+    const h = "0x" + String(word).slice(-40);
+    return /^0x0{40}$/.test(h) ? null : h;
   };
 
-  const beaconWord = await getStorage(BEACON_SLOT);
-  const idWord = await getStorage(ID_SLOT);
-  const beacon = "0x" + String(beaconWord).slice(-40);
-  if (beacon.toLowerCase() === ZERO_ADDRESS) {
-    return { beacon: null, id: null, implementation: null, isProxy: false };
-  }
-  const id = idWord && idWord !== ZERO_WORD ? "0x" + String(idWord).slice(2) : null;
+  // Function-first: a GovernedProxy answers beacon()/id() from its slots and a
+  // BeaconResolver (in-place UUPS shim) answers from immutables — both resolve
+  // the same way, and the slot read is only the fallback.
+  const beaconCall = await call(addr, "0x59659e90"); // beacon()
+  const idCall = await call(addr, "0xaf640d0f"); // id()
 
+  let beacon = asAddress(beaconCall);
+  let id = null;
+  if (idCall !== null && idCall !== undefined) {
+    const w = String(idCall);
+    // a zero word means id 0 (the IBeacon-compat case) -> report null
+    id = /^0x0{64}$/.test(w) || w === "0x" ? null : w;
+  }
+  if (!beacon) {
+    const beaconWord = await getStorage(BEACON_SLOT);
+    beacon = asAddress(beaconWord);
+    if (!beacon) {
+      return { beacon: null, id: null, implementation: null, isProxy: false };
+    }
+    if (id === null) {
+      const idWord = await getStorage(ID_SLOT);
+      id = idWord && !/^0x0{64}$/.test(idWord) ? idWord : null;
+    }
+  }
+
+  // implementation(bytes32) for the proxy's id
   const selector = keccakSelector("implementation(bytes32)");
   const data = selector + (id ? id.slice(2) : "0".repeat(64));
   const implWord = await call(beacon, data);
-  const implementation = "0x" + String(implWord).slice(-40);
+  const implementation = asAddress(implWord);
   return { beacon, id, implementation, isProxy: true };
 }
 

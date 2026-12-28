@@ -3,6 +3,12 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {GovernedProxy} from "../src/GovernedProxy.sol";
+import {MultiBeacon} from "../src/MultiBeacon.sol";
+import {OwnedStructure} from "../src/structures/OwnedStructure.sol";
+
+contract Counterish {
+    uint256 public n;
+}
 
 /// The two proxy slots are pinned by preimage so a third-party reader (a dApp,
 /// a proof, a cache) computes the same values from the spec.
@@ -25,8 +31,11 @@ contract SlotsTest is Test {
         address beacon = address(0xBEAC0);
         bytes32 id = keccak256("test.A");
         address p = address(0x1234);
-        GovernedProxy impl = new GovernedProxy(address(0xBEEF), bytes32(0), "");
-        vm.etch(p, address(impl).code);
+        // etch a real GovernedProxy (constructed against a beacon that has an id)
+        MultiBeacon mb = new MultiBeacon(new OwnedStructure(address(this)));
+        vm.prank(address(this));
+        mb.registerCore(bytes32(0), address(new Counterish()), "");
+        vm.etch(p, address(new GovernedProxy(address(mb), bytes32(0), "")).code);
         vm.store(p, idSlot, id);
         vm.store(p, bytes32(uint256(keccak256("eip1967.proxy.beacon")) - 1), bytes32(uint256(uint160(beacon))));
         assertEq(GovernedProxy(payable(p)).id(), id, "id() reads the documented slot");

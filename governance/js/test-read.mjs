@@ -30,22 +30,54 @@ test("readGovernedProxy returns beacon, id, implementation", async () => {
   assert.equal(r.implementation.toLowerCase(), impl.toLowerCase());
 });
 
+test("a BeaconResolver-migrated proxy (beacon/id as immutables) resolves isProxy true", async () => {
+  const beacon = "0x00000000000000000000000000000000000000Be";
+  const id = "0x" + "cd".repeat(32);
+  const impl = "0x00000000000000000000000000000000000000I1";
+  const p = {
+    async getStorageAt() { return "0x" + "0".repeat(64); }, // slots stay zero
+    async call({ to, data }) {
+      if (to.toLowerCase() === "0x0000000000000000000000000000000000000p") {
+        if (data === "0x59659e90") return "0x" + beacon.slice(2).padStart(64, "0"); // beacon()
+        if (data === "0xaf640d0f") return id; // id()
+        return "0x";
+      }
+      // implementation(bytes32) on the beacon
+      return "0x" + impl.slice(2).padStart(64, "0");
+    },
+  };
+  const r = await readGovernedProxy(p, "0x0000000000000000000000000000000000000P");
+  assert.equal(r.isProxy, true);
+  assert.equal(r.beacon.toLowerCase(), beacon.toLowerCase());
+  assert.equal(r.id, id);
+  assert.equal(r.implementation.toLowerCase(), impl.toLowerCase());
+});
+
 test("a zero id slot reports id: null and still calls implementation(0)", async () => {
   const beacon = "0x00000000000000000000000000000000000000Be";
   const impl0 = "0x00000000000000000000000000000000000000I0";
-  let calledData = null;
+  const proxy = "0x0000000000000000000000000000000000000P";
+  let implCallData = null;
   const p = {
     async getStorageAt(addr, slot) {
       if (slot === BEACON_SLOT) return "0x" + beacon.slice(2).padStart(64, "0");
       return "0x" + "0".repeat(64); // id slot zero
     },
-    async call({ to, data }) { calledData = data; return "0x" + impl0.slice(2).padStart(64, "0"); },
+    async call({ to, data }) {
+      if (to.toLowerCase() === proxy.toLowerCase()) {
+        if (data === "0x59659e90") return "0x" + beacon.slice(2).padStart(64, "0"); // beacon()
+        if (data === "0xaf640d0f") return "0x" + "0".repeat(64); // id() == 0
+        return "0x";
+      }
+      implCallData = data;
+      return "0x" + impl0.slice(2).padStart(64, "0");
+    },
   };
-  const r = await readGovernedProxy(p, "0x0000000000000000000000000000000000000P");
+  const r = await readGovernedProxy(p, proxy);
   assert.equal(r.isProxy, true);
   assert.equal(r.id, null, "an id-0 (IBeacon-compat) proxy reports id: null");
   assert.equal(r.implementation.toLowerCase(), impl0.toLowerCase());
-  assert.equal(calledData, "0x53c41dea" + "0".repeat(64), "implementation(0) was asked");
+  assert.equal(implCallData, "0x53c41dea" + "0".repeat(64), "implementation(0) was asked");
 });
 
 test("a plain address answers isProxy false", async () => {

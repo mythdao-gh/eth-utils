@@ -126,7 +126,11 @@ have governance** (config, an authority, upgradeable state). Rules:
 
 1. No `owner`, no `admin`, no `upgradeTo`, no `_authorizeUpgrade` in the core.
 2. Per-proxy config is initialize-set storage (ERC-7201 namespaced slots with
-   gaps), called atomically at deploy.
+   gaps), called atomically at deploy. The package ships `Initializable7201`
+   (`onlyInit` / `reinitializer(v)` / `_disableInitializers` / `erc7201Slot(ns)`;
+   its version counter lives in the `mythdao.governance.init.v1` slot) so every
+   core's init shape is the same and a core constructor can lock the shared
+   implementation.
 3. Config that used to be owner-gated consults an `authority`:
    `authority.isAuthorized(address(this), msg.sender, selector, data)` (the
    `IGovernanceAuthority` shape). `address(0)` means "no config".
@@ -189,6 +193,13 @@ JS: `readGovernedProxy(provider, addr) -> {beacon, id, implementation, isProxy}`
 `keccak256(utf8(name))`. **A proxy whose id slot is zero answers `id: null`**
 (an id-0 IBeacon-compat proxy); callers still get `implementation(0)`, and
 "is this proxy governed" is `id !== null`.
+
+**The read path is function-first.** `readGovernedProxy` calls the proxy's
+`beacon()` / `id()` first and falls back to the storage slots only when those
+calls return nothing. That is what makes both proxy shapes resolvable by the
+same helper: a `GovernedProxy` answers from its slots, and a `BeaconResolver`
+in-place shim answers from its immutables (its slots stay zero). A migrated
+proxy is therefore `isProxy: true` with the correct beacon/id/implementation.
 
 ## 11. Vectors
 

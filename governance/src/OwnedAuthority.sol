@@ -39,10 +39,11 @@ contract OwnedAuthority is IGovernanceAuthority {
         emit OwnerSet(core, cur, next);
     }
 
+    /// @notice Unclaimed cores authorize nobody (false, not a revert) so a
+    ///         consumer's try/catch or boolean check behaves predictably.
     function isAuthorized(address core, address caller, bytes4, bytes calldata) external view returns (bool) {
         address owner = ownerOf[core];
-        if (owner == address(0)) revert NotClaimed(core);
-        return caller == owner;
+        return owner != address(0) && caller == owner;
     }
 
     function feeRecipient(address core) external view returns (address) {

@@ -23,10 +23,11 @@ src/Committee.sol              weighted signer set that signs and sends a batch
 src/GovernanceExecutor.sol     the futarchy's outflow: propose(calls), execute(id) after pass
 src/BeaconRegistry.sol         optional name => (beacon, id, proxy) log (admin-written; not a trust source)
 src/BeaconResolver.sol         in-place UUPS -> MultiBeacon shim (keeps the address; never clear the impl slot)
+src/Initializable7201.sol      per-core initializer helper (onlyInit/reinitializer/_disableInitializers/erc7201Slot)
 src/GovernedProxyFactory.sol   CREATE2 deploys of GovernedProxy
 js/readGovernedProxy.js        readGovernedProxy(provider, addr) + idOf(name)
 spec/SPEC-governance.md        the normative description
-test/                          forge: 39 tests; js: 4 tests
+test/                          forge: 43 tests; js: 5 tests
 ```
 
 ## Rules in one line each
@@ -50,6 +51,6 @@ test/                          forge: 39 tests; js: 4 tests
 ## Test
 
 ```sh
-forge test             # 39 tests
+forge test             # 43 tests
 node --test js/test-read.mjs   # 3 tests
 ```
