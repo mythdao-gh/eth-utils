@@ -7,7 +7,7 @@
 /** ERC-1967 beacon slot: keccak256("eip1967.proxy.beacon") - 1 */
 export const BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50";
 /** id slot: keccak256("mythdao.governance.proxy.id") - 1 */
-export const ID_SLOT = "0x6b1a3c2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9";
+export const ID_SLOT = "0x273ad80275d806d2a17c7641999a8951a95d241e7e54799abc66fbb30e240cae";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const ZERO_WORD = "0x" + "0".repeat(64);

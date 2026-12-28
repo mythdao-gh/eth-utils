@@ -29,7 +29,7 @@ contract FutarchyStructure is IGovernanceStructure {
         return caller == executor;
     }
 
-    function canSetStructure(address caller, bytes calldata) external view returns (bool) {
+    function canSetStructure(bytes32, address caller, bytes calldata) external view returns (bool) {
         return caller == executor;
     }
 

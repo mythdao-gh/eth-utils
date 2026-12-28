@@ -16,11 +16,12 @@ import {IMultiBeacon} from "./IMultiBeacon.sol";
 contract GovernedProxy {
     /// @dev ERC-1967 beacon slot: keccak256("eip1967.proxy.beacon") - 1
     bytes32 internal constant BEACON_SLOT = 0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50;
-    /// @dev id slot: keccak256("mythdao.governance.proxy.id") - 1
-    bytes32 internal constant ID_SLOT = 0x6b1a3c2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9;
+    /// @dev id slot: keccak256("mythdao.governance.proxy.id") - 1 (pinned; test asserts it)
+    bytes32 internal constant ID_SLOT = 0x273ad80275d806d2a17c7641999a8951a95d241e7e54799abc66fbb30e240cae;
 
     error InitFailed(bytes reason);
     error ZeroBeacon();
+    error UnknownId(bytes32 id);
 
     constructor(address beacon_, bytes32 id_, bytes memory initData) {
         if (beacon_ == address(0)) revert ZeroBeacon();
@@ -32,6 +33,10 @@ contract GovernedProxy {
         }
         if (initData.length > 0) {
             address impl = IMultiBeacon(beacon_).implementation(id_);
+            // An unregistered id (typo / deploy-order mistake) must not silently
+            // "succeed": delegatecall to a codeless address returns ok=true with
+            // empty returndata, leaving an uninitialized core.
+            if (impl == address(0)) revert UnknownId(id_);
             (bool ok, bytes memory reason) = impl.delegatecall(initData);
             if (!ok) revert InitFailed(reason);
         }

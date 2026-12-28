@@ -42,15 +42,23 @@ Rules (all MUST):
 4. `setStructure(id, …)` is gated by the **current** `structureOf(id)` (not the
    default), so a `NullStructure` id can never be re-governed.
 5. `setDefaultStructure` is gated by the current default structure's
-   `canSetStructure`.
+   `canSetStructure(bytes32(0), …)`.
 6. Zero addresses revert everywhere.
+7. **Bootstrap:** with a production default (`FutarchyStructure(executor)`), no
+   id can be registered until a passed decision runs `registerCore`. Intended
+   order: construct with a bootstrap structure (`OwnedStructure(deployer)`) →
+   `registerCore(id, impl, "")` for every id → `setDefaultStructure(Futarchy/…,
+   "")` and/or per-id `setStructure(id, …)` → the deploy check asserts
+   `defaultStructure()` / `structureOf(id)` is the governance object, not the
+   bootstrap owner. A Null default beacon can never register an id (bootstrap
+   with Owned, then hand over).
 
 ## 3. Governance structures
 
 ```
 interface IGovernanceStructure {
     function isAuthorized(bytes32 id, address caller, address next, bytes calldata proof) external view returns (bool);
-    function canSetStructure(address caller, bytes calldata proof) external view returns (bool);
+    function canSetStructure(bytes32 id, address caller, bytes calldata proof) external view returns (bool);
 }
 ```
 
@@ -65,14 +73,23 @@ interface IGovernanceStructure {
 - **FutarchyStructure(executor)** — the caller must be the executor (a passed
   futarchy decision's outflow); `setExecutor` is executor-only.
 - **AuthorityStructure(authority, subject)** — `authority.isAuthorized(subject,
-  caller, selector, proof)`; the selectors are `setImplementation(bytes32,
-  address, bytes)` and `setStructure(bytes32, address, bytes)`.
+  caller, selector, data)`; the selectors are `setImplementation(bytes32,
+  address, bytes)` and `setStructure(bytes32, address, bytes)`, and `data`
+  carries the full context so an authority can bind an approval to one id and
+  one next implementation: `abi.encode(id, next, proof)` for the upgrade,
+  `abi.encode(id, proof)` for the structure change. An authority that signs
+  approvals MUST decode and compare `(id, next)` against the real target —
+  otherwise a signature for "id X → impl A" also authorizes "id X → impl B".
 
 ## 4. GovernedProxy
 
 A proxy that stores the beacon (ERC-1967 beacon slot
-`keccak256("eip1967.proxy.beacon") - 1`) and its **id** (slot
-`keccak256("mythdao.governance.proxy.id") - 1`).
+`keccak256("eip1967.proxy.beacon") - 1` =
+`0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50`) and its
+**id** (slot `keccak256("mythdao.governance.proxy.id") - 1` =
+`0x273ad80275d806d2a17c7641999a8951a95d241e7e54799abc66fbb30e240cae`). Both
+literals are pinned by a test; a third-party reader computes the beacon slot
+from ERC-1967 and reads the id slot from this document.
 
 ```
 constructor(address beacon, bytes32 id, bytes initData)   // initData delegatecalled atomically
@@ -84,7 +101,23 @@ fallback: delegatecall(beacon.implementation(id))
 
 The proxy address is the identity: state, EIP-712 domain, CREATE2-derived
 addresses, signed bindings, caches and proof inputs all use it. An init call is
-atomic with the deploy (`constructor`); a missed initializer is an open door.
+atomic with the deploy (`constructor`); a missed initializer is an open door —
+and an unregistered id reverts (`UnknownId`) rather than delegatecalling zero.
+
+**The slot layout is the interop contract, not the proxy bytecode.** An in-place
+migration (`BeaconResolver`) that keeps a live address and stores the same
+beacon + id slots is read by the same helper (`readGovernedProxy`) as a fresh
+`GovernedProxy`:
+
+```
+BeaconResolver(beacon, id)   // installed via the legacy UUPS upgradeTo
+  reads beacon + id (immutables), delegatecalls beacon.implementation(id)
+  has no upgradeTo / authorizeUpgrade / transferOwnership — the multibeacon is
+  the only upgrade path, and a legacy upgradeTo call reverts
+```
+The legacy ERC-1967 **implementation slot keeps the resolver** — never clear it:
+delegatecalling a codeless address _succeeds_ with empty return data (silent
+no-op writes) instead of reverting.
 
 ## 5. Cores
 
@@ -153,7 +186,9 @@ replaced by it.
 Solidity: `IGovernedProxy{beacon(), id(), implementation()}`.
 JS: `readGovernedProxy(provider, addr) -> {beacon, id, implementation, isProxy}`
 — a plain address answers `isProxy: false`; `idOf(name)` is
-`keccak256(utf8(name))`.
+`keccak256(utf8(name))`. **A proxy whose id slot is zero answers `id: null`**
+(an id-0 IBeacon-compat proxy); callers still get `implementation(0)`, and
+"is this proxy governed" is `id !== null`.
 
 ## 11. Vectors
 

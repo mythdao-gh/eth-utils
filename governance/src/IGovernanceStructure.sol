@@ -22,9 +22,11 @@ interface IGovernanceStructure {
         returns (bool);
 
     /// @notice May `caller` change the structure of `id` (or add an id)?
+    /// @param id the contract id the structure change applies to
     /// @dev The beacon gates `setStructure(id, …)` with the **current**
     ///      structure of that id (not the default), so a `NullStructure` is
-    ///      permanently frozen. `registerCore` is gated with the **default**
-    ///      structure's `canSetStructure`.
-    function canSetStructure(address caller, bytes calldata proof) external view returns (bool);
+    ///      permanently frozen. `registerCore(id, …)` is gated with the
+    ///      **default** structure's `canSetStructure(id, …)`. `id` is passed
+    ///      through so a structure can bind an authorization to one id.
+    function canSetStructure(bytes32 id, address caller, bytes calldata proof) external view returns (bool);
 }

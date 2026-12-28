@@ -16,7 +16,8 @@ const provider = {
   },
   async call({ to, data }) {
     assert.equal(to.toLowerCase(), beacon.toLowerCase());
-    assert.equal(data.slice(0, 10), "0x" + "4f2b5f0e" ? data.slice(0, 10) : "");
+    // implementation(bytes32) selector — pinned (was a no-op ternary)
+    assert.equal(data.slice(0, 10), "0x53c41dea");
     return word(impl);
   },
 };
@@ -27,6 +28,24 @@ test("readGovernedProxy returns beacon, id, implementation", async () => {
   assert.equal(r.beacon.toLowerCase(), beacon.toLowerCase());
   assert.equal(r.id, id);
   assert.equal(r.implementation.toLowerCase(), impl.toLowerCase());
+});
+
+test("a zero id slot reports id: null and still calls implementation(0)", async () => {
+  const beacon = "0x00000000000000000000000000000000000000Be";
+  const impl0 = "0x00000000000000000000000000000000000000I0";
+  let calledData = null;
+  const p = {
+    async getStorageAt(addr, slot) {
+      if (slot === BEACON_SLOT) return "0x" + beacon.slice(2).padStart(64, "0");
+      return "0x" + "0".repeat(64); // id slot zero
+    },
+    async call({ to, data }) { calledData = data; return "0x" + impl0.slice(2).padStart(64, "0"); },
+  };
+  const r = await readGovernedProxy(p, "0x0000000000000000000000000000000000000P");
+  assert.equal(r.isProxy, true);
+  assert.equal(r.id, null, "an id-0 (IBeacon-compat) proxy reports id: null");
+  assert.equal(r.implementation.toLowerCase(), impl0.toLowerCase());
+  assert.equal(calledData, "0x53c41dea" + "0".repeat(64), "implementation(0) was asked");
 });
 
 test("a plain address answers isProxy false", async () => {

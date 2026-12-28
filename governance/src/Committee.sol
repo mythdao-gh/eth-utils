@@ -31,7 +31,7 @@ contract Committee is IGovernanceOwner {
     }
 
     // ERC-7201-ish namespaced slot (a committee may be a proxy target later).
-    bytes32 private constant SLOT = 0x9f2c1b7a6e5d4c3b2a1908f7e6d5c4b3a2918070605f4e3d2c1b0a99887766f0;
+    bytes32 private constant SLOT = 0xa34860391ba0d9c9c9108a67c3e703772a71c77d29fcac8fb174fb47d4fead00;
 
     struct Layout {
         Member[] members;

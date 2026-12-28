@@ -21,11 +21,12 @@ src/OwnedAuthority.sol         multi-tenant: one owner per core
 src/AuthVote.sol               EIP-712 envelopes (vote + committee tx), 1271-uniform verification
 src/Committee.sol              weighted signer set that signs and sends a batch
 src/GovernanceExecutor.sol     the futarchy's outflow: propose(calls), execute(id) after pass
-src/BeaconRegistry.sol         optional name => (beacon, id, proxy) log
+src/BeaconRegistry.sol         optional name => (beacon, id, proxy) log (admin-written; not a trust source)
+src/BeaconResolver.sol         in-place UUPS -> MultiBeacon shim (keeps the address; never clear the impl slot)
 src/GovernedProxyFactory.sol   CREATE2 deploys of GovernedProxy
 js/readGovernedProxy.js        readGovernedProxy(provider, addr) + idOf(name)
-SPEC.md                        the normative description
-test/                          forge: 34 tests; js: 3 tests
+spec/SPEC-governance.md        the normative description
+test/                          forge: 39 tests; js: 4 tests
 ```
 
 ## Rules in one line each
@@ -49,6 +50,6 @@ test/                          forge: 34 tests; js: 3 tests
 ## Test
 
 ```sh
-forge test             # 34 tests
+forge test             # 39 tests
 node --test js/test-read.mjs   # 3 tests
 ```

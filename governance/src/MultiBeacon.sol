@@ -13,7 +13,7 @@ import {IMultiBeacon} from "./IMultiBeacon.sol";
 ///         project, deployed once, and is itself never behind a proxy.
 contract MultiBeacon is IMultiBeacon {
     /// @dev ERC-7201: keccak256(abi.encode(uint256(keccak256("mythdao.governance.multibeacon.v1")) - 1)) & ~0xff
-    bytes32 private constant SLOT = 0x4b5e9e4a4b0c0b2f9e1d6a5c8f7a3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a00;
+    bytes32 private constant SLOT = 0xae9fc83ff22ed72f1d6361032974ae2496d13ad25870170c9d536b234d353900;
 
     struct Layout {
         mapping(bytes32 => address) impls;
@@ -83,7 +83,7 @@ contract MultiBeacon is IMultiBeacon {
         Layout storage l = _l();
         if (l.impls[id] != address(0)) revert IdAlreadySet(id);
         if (impl == address(0)) revert ZeroAddress();
-        if (!l.defaultStructure.canSetStructure(msg.sender, proof)) revert NotAuthorized();
+        if (!l.defaultStructure.canSetStructure(id, msg.sender, proof)) revert NotAuthorized();
         l.impls[id] = impl;
         l.ids.push(id);
         emit CoreRegistered(id, impl);
@@ -106,7 +106,7 @@ contract MultiBeacon is IMultiBeacon {
     function setStructure(bytes32 id, IGovernanceStructure next, bytes calldata proof) external {
         Layout storage l = _l();
         if (address(next) == address(0)) revert ZeroAddress();
-        if (!structureOf(id).canSetStructure(msg.sender, proof)) revert NotAuthorized();
+        if (!structureOf(id).canSetStructure(id, msg.sender, proof)) revert NotAuthorized();
         l.structures[id] = next;
         emit StructureSet(id, next);
     }
@@ -116,7 +116,7 @@ contract MultiBeacon is IMultiBeacon {
     function setDefaultStructure(IGovernanceStructure next, bytes calldata proof) external {
         Layout storage l = _l();
         if (address(next) == address(0)) revert ZeroAddress();
-        if (!l.defaultStructure.canSetStructure(msg.sender, proof)) revert NotAuthorized();
+        if (!l.defaultStructure.canSetStructure(bytes32(0), msg.sender, proof)) revert NotAuthorized();
         l.defaultStructure = next;
         emit DefaultStructureSet(next);
     }

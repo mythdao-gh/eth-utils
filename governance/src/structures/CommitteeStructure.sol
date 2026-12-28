@@ -25,7 +25,7 @@ contract CommitteeStructure is IGovernanceStructure {
         return caller == committee;
     }
 
-    function canSetStructure(address caller, bytes calldata) external view returns (bool) {
+    function canSetStructure(bytes32, address caller, bytes calldata) external view returns (bool) {
         return caller == committee;
     }
 }

@@ -15,7 +15,7 @@ contract NullStructure is IGovernanceStructure {
         return false;
     }
 
-    function canSetStructure(address, bytes calldata) external pure returns (bool) {
+    function canSetStructure(bytes32, address, bytes calldata) external pure returns (bool) {
         return false;
     }
 }

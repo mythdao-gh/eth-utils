@@ -27,7 +27,7 @@ contract GovernanceExecutor is IGovernanceOwner {
         bool executed;
     }
 
-    bytes32 private constant SLOT = 0x3c2b1a0f9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a39281706f5e40;
+    bytes32 private constant SLOT = 0x456be55d1bbb3f153a6aefdee8d616020112cd98f1c51e6ab17d83042eaa4700;
 
     struct Layout {
         mapping(bytes32 => Proposal) proposals;

@@ -34,7 +34,7 @@ contract OwnedStructure is IGovernanceStructure {
         return caller == owner;
     }
 
-    function canSetStructure(address caller, bytes calldata) external view returns (bool) {
+    function canSetStructure(bytes32, address caller, bytes calldata) external view returns (bool) {
         return caller == owner;
     }
 
