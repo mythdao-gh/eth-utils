@@ -74,7 +74,13 @@ abstract contract Initializable7201 {
     }
 
     /// @notice Derive a core's ERC-7201 storage slot from its namespace string.
-    function erc7201Slot(string memory ns) internal pure returns (bytes32) {
+    /// @dev Public so tests/deploy checks can compute and collision-check a core's
+    ///      slot off-chain (call `Initializable7201.erc7201Slot(ns)`).
+    function erc7201Slot(string memory ns) public pure returns (bytes32) {
         return keccak256(abi.encode(uint256(keccak256(bytes(ns))) - 1)) & ~bytes32(uint256(0xff));
     }
+
+    /// @notice Re-initializer guard for an upgraded core that adds storage
+    ///         (v2 replacing v1 on the same id): call `reinitializer(1)` instead
+    ///         of `onlyInit` — `onlyInit` refuses once v == 1, by design.
 }

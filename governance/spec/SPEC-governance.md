@@ -127,7 +127,9 @@ have governance** (config, an authority, upgradeable state). Rules:
 1. No `owner`, no `admin`, no `upgradeTo`, no `_authorizeUpgrade` in the core.
 2. Per-proxy config is initialize-set storage (ERC-7201 namespaced slots with
    gaps), called atomically at deploy. The package ships `Initializable7201`
-   (`onlyInit` / `reinitializer(v)` / `_disableInitializers` / `erc7201Slot(ns)`;
+   (`onlyInit` / `reinitializer(v)` / `_disableInitializers` / `erc7201Slot(ns)`
+   — public so a deploy check can collision-check a core's slot; an upgraded
+   core that adds storage calls `reinitializer(1)`, not `onlyInit`;
    its version counter lives in the `mythdao.governance.init.v1` slot) so every
    core's init shape is the same and a core constructor can lock the shared
    implementation.
