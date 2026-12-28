@@ -1,0 +1,12 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc = "0.8.37"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+# OZ-free: the package is dependency-light (steel-restole/prawna asked for this).
+# Only forge-std is needed for the tests.
+remappings = ["forge-std/=../guard/lib/forge-std/src/"]
+allow_paths = ["../guard/lib"]
