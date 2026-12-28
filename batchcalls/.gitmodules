@@ -1,3 +1,0 @@
-[submodule "solidity/lib/forge-std"]
-	path = solidity/lib/forge-std
-	url = ../fakeable/lib/forge-std

@@ -1,7 +1,0 @@
-[profile.default]
-remappings = ["governance/=../governance/src/"]
-allow_paths = ["../governance"]
-src = "src"
-out = "out"
-libs = ["lib"]
-solc = "0.8.37"
