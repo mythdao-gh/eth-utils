@@ -3,6 +3,30 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {SteelFlowExecutor, IFlowVerifier} from "../src/SteelFlowExecutor.sol";
+import {MultiBeacon} from "governance/MultiBeacon.sol";
+import {IGovernanceStructure} from "governance/IGovernanceStructure.sol";
+import {OwnedStructure} from "governance/structures/OwnedStructure.sol";
+import {OwnedAuthority} from "governance/OwnedAuthority.sol";
+import {GovernedProxy} from "governance/GovernedProxy.sol";
+
+/// G-7 test fixture: the executor as a GovernedProxy over a MultiBeacon id.
+contract FlowSet {
+    bytes32 internal constant EXECUTOR_ID = keccak256("flow.SteelFlowExecutor");
+    MultiBeacon public beacon;
+    OwnedStructure public structure;
+    SteelFlowExecutor public executor;
+
+    constructor(address verifier_, bytes32 imageId_) {
+        structure = new OwnedStructure(address(this));
+        beacon = new MultiBeacon(IGovernanceStructure(address(structure)));
+        beacon.registerCore(EXECUTOR_ID, address(new SteelFlowExecutor()), "");
+        structure.transferOwnership(msg.sender);
+        executor = SteelFlowExecutor(address(new GovernedProxy(
+            address(beacon), EXECUTOR_ID,
+            abi.encodeCall(SteelFlowExecutor.initialize, (IFlowVerifier(verifier_), imageId_, msg.sender))
+        )));
+    }
+}
 
 contract MockVerifier is IFlowVerifier {
     bool public accept = true;
@@ -32,7 +56,7 @@ contract SteelFlowExecutorTest is Test {
 
     function setUp() public {
         verifier = new MockVerifier();
-        executor = new SteelFlowExecutor(verifier, IMAGE_ID);
+        executor = (new FlowSet(address(verifier), IMAGE_ID)).executor();
         token = new MockToken();
     }
 
@@ -85,7 +109,7 @@ contract SteelJournalTest is Test {
         bytes32 imageId = vm.parseJsonBytes32(json, ".imageId");
 
         MockVerifier v = new MockVerifier();
-        SteelFlowExecutor executor = new SteelFlowExecutor(v, imageId);
+        SteelFlowExecutor executor = (new FlowSet(address(v), imageId)).executor();
         MockToken token = new MockToken();
         address bob = address(0x3333333333333333333333333333333333333333);
 
@@ -107,5 +131,84 @@ contract SteelJournalTest is Test {
         bytes32 sourceHash;
         assembly { sourceHash := mload(add(journal, 32)) }
         assertEq(executor.encodeJournal(sourceHash, tos, datas, values), journal, "journal round-trip");
+    }
+}
+
+/// G-7: SteelFlowExecutor on the governance proxy system.
+contract SteelFlowExecutorGovernanceTest is Test {
+    bytes32 constant EXECUTOR_ID = keccak256("flow.SteelFlowExecutor");
+    bytes32 constant IMAGE_ID = bytes32(uint256(0xbeef));
+    MockVerifier verifier;
+    FlowSet set;
+    OwnedAuthority auth;
+    address owner = makeAddr("owner");
+    address stranger = makeAddr("stranger");
+
+    function setUp() public {
+        verifier = new MockVerifier();
+        auth = new OwnedAuthority();
+        set = new FlowSet(address(verifier), IMAGE_ID);
+    }
+
+    function testTheSlotIsErc7201() public pure {
+        bytes32 inner = keccak256(abi.encode(uint256(keccak256("mythdao.flow.executor.v1")) - 1));
+        assertEq(bytes32(uint256(inner) & ~uint256(0xff)), 0xc8a933b0f90b5227025a180f3a60216ffc3e581b9cb9683bdd45a80882c76c00);
+    }
+
+    function testTheExecutorIsAGovernedProxyAndItsStateIsNamespaced() public {
+        SteelFlowExecutor ex = set.executor();
+        assertEq(GovernedProxy(payable(address(ex))).beacon(), address(set.beacon()));
+        assertEq(GovernedProxy(payable(address(ex))).id(), EXECUTOR_ID);
+        assertEq(address(ex.verifier()), address(verifier));
+        assertEq(ex.imageId(), IMAGE_ID);
+        // the verifier lives in the namespaced slot, not slot 0
+        bytes32 slot = 0xc8a933b0f90b5227025a180f3a60216ffc3e581b9cb9683bdd45a80882c76c00;
+        assertEq(address(uint160(uint256(vm.load(address(ex), slot)))), address(verifier));
+    }
+
+    function testTheConfigGateMovesToAnAuthorityAndTheBootstrapKeyIsRetired() public {
+        SteelFlowExecutor ex = set.executor();
+        // the bootstrap owner (the test, from init) may rotate the verifier
+        MockVerifier v2 = new MockVerifier();
+        ex.setVerifier(v2);
+        assertEq(address(ex.verifier()), address(v2));
+
+        ex.setAuthority(address(auth));
+        assertEq(ex.owner(), address(0));
+        address governor = makeAddr("governance-object");
+        vm.prank(address(ex));
+        auth.claim(abi.encode(governor));
+
+        // the bootstrap key is no longer a config authority
+        vm.expectRevert(SteelFlowExecutor.NotOwner.selector);
+        ex.setVerifier(v2);
+        // a stranger never was
+        vm.prank(stranger);
+        vm.expectRevert(SteelFlowExecutor.NotOwner.selector);
+        ex.setVerifier(v2);
+        // the governance object is
+        vm.prank(governor);
+        ex.setVerifier(verifier);
+        assertEq(address(ex.verifier()), address(verifier));
+    }
+
+    function testTheImplementationCanOnlyBeInitializedOnceAndUpgradesThroughTheBeacon() public {
+        // the shared implementation's initialize is one-shot
+        SteelFlowExecutor impl = new SteelFlowExecutor();
+        impl.initialize(IFlowVerifier(address(verifier)), IMAGE_ID, address(this));
+        vm.expectRevert(SteelFlowExecutor.AlreadyInitialized.selector);
+        impl.initialize(IFlowVerifier(address(verifier)), IMAGE_ID, address(this));
+
+        // a core swap goes through the beacon and is structure-gated
+        address v2Core = address(new SteelFlowExecutor());
+        MultiBeacon b = set.beacon();
+        vm.prank(stranger);
+        vm.expectRevert();
+        b.setImplementation(EXECUTOR_ID, v2Core, "");
+        // the structure owner is the test contract (FlowSet handed it over)
+        b.setImplementation(EXECUTOR_ID, v2Core, "");
+        assertEq(b.implementation(EXECUTOR_ID), v2Core);
+        // the proxy's state survives the swap
+        assertEq(address(set.executor().verifier()), address(verifier));
     }
 }

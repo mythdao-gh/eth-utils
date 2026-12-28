@@ -4,6 +4,34 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {IAttestationVerifier} from "../src/IAttestationVerifier.sol";
 import {AttestationHub} from "../src/AttestationHub.sol";
+import {MultiBeacon} from "governance/MultiBeacon.sol";
+import {IGovernanceStructure} from "governance/IGovernanceStructure.sol";
+import {OwnedStructure} from "governance/structures/OwnedStructure.sol";
+import {OwnedAuthority} from "governance/OwnedAuthority.sol";
+import {GovernedProxy} from "governance/GovernedProxy.sol";
+import {Initializable7201} from "governance/Initializable7201.sol";
+
+/// Test helper: builds the G-7 set — one MultiBeacon whose structure is
+/// OwnedStructure(owner), the hub core registered under `attest.AttestationHub`,
+/// and a GovernedProxy over it initialized with the verifier.
+contract HubSet {
+    bytes32 internal constant HUB_ID = keccak256("attest.AttestationHub");
+    MultiBeacon public beacon;
+    OwnedStructure public structure;
+    AttestationHub public hub;
+
+    constructor(address verifier_) {
+        structure = new OwnedStructure(address(this));
+        beacon = new MultiBeacon(IGovernanceStructure(address(structure)));
+        beacon.registerCore(HUB_ID, address(new AttestationHub()), "");
+        hub = AttestationHub(address(new GovernedProxy(
+            address(beacon), HUB_ID,
+            verifier_ == address(0)
+                ? bytes("")
+                : abi.encodeCall(AttestationHub.initialize, (IAttestationVerifier(verifier_), msg.sender))
+        )));
+    }
+}
 import {AttestationGate} from "../src/AttestationGate.sol";
 import {ZirenCompactShrinkAttestationVerifier, IZirenCompactShrinkTerminal} from "../src/ZirenCompactShrinkAttestationVerifier.sol";
 import {LeanVmStage3AttestationVerifier, ILeanVmStage3Verifier} from "../src/LeanVmStage3AttestationVerifier.sol";
@@ -37,7 +65,12 @@ contract AttestationHubTest is Test {
 
     function setUp() public {
         verifier = new MockVerifier();
-        hub = new AttestationHub(verifier);
+        // G-7: the hub is a core behind a GovernedProxy over the MultiBeacon id
+        // `attest.AttestationHub`; the test instance is a plain proxy-less deploy
+        // with the same initializer (the implementation-lock rule is covered by
+        // testImplementationIsLocked below).
+        HubSet set = new HubSet(address(verifier));
+        hub = set.hub();
     }
 
     function _s(bytes32 p, bytes32 d) internal pure returns (AttestationHub.Statement memory) {
@@ -151,7 +184,7 @@ contract AttestationHubTest is Test {
     }
 
     function testNoVerifierRejects() public {
-        AttestationHub bare = new AttestationHub(IAttestationVerifier(address(0)));
+        AttestationHub bare = (new HubSet(address(0))).hub();
         AttestationHub.Statement[] memory s = _set();
         bytes32 digest = bare.batchDigestOf(s);
         vm.expectRevert(AttestationHub.NoVerifier.selector);
@@ -285,5 +318,118 @@ contract MockLeanVmStage3 is ILeanVmStage3Verifier {
     ) external view returns (bool) {
         if (result == 2) revert("stage3 failed");
         return result == 0;
+    }
+}
+
+/// G-7: AttestationHub on the governance proxy system — a core behind a
+/// MultiBeacon id, its config gate an injected authority, and the implementation
+/// locked by its own constructor.
+contract AttestationHubGovernanceTest is Test {
+    bytes32 constant HUB_ID = keccak256("attest.AttestationHub");
+    MultiBeacon beacon;
+    OwnedStructure structure;
+    OwnedAuthority auth;
+    AttestationHub hub;
+    MockVerifier verifier;
+    address owner = makeAddr("owner");
+    address stranger = makeAddr("stranger");
+
+    function setUp() public {
+        verifier = new MockVerifier();
+        auth = new OwnedAuthority();
+        structure = new OwnedStructure(owner);
+        beacon = new MultiBeacon(IGovernanceStructure(address(structure)));
+        address impl = address(new AttestationHub());
+        vm.prank(owner);
+        beacon.registerCore(HUB_ID, impl, "");
+        hub = AttestationHub(address(new GovernedProxy(
+            address(beacon), HUB_ID,
+            abi.encodeCall(AttestationHub.initialize, (IAttestationVerifier(address(verifier)), owner))
+        )));
+    }
+
+    function testTheHubIsAGovernedProxyOverItsBeaconId() public {
+        // the proxy answers beacon()/id() and the beacon resolves the core
+        assertEq(GovernedProxy(payable(address(hub))).beacon(), address(beacon));
+        assertEq(GovernedProxy(payable(address(hub))).id(), HUB_ID);
+        assertEq(beacon.implementation(HUB_ID), payloadCore());
+        // the hub's own reads still work through the proxy
+        assertEq(address(hub.verifier()), address(verifier));
+        assertEq(hub.owner(), owner);
+    }
+
+    function payloadCore() internal view returns (address) {
+        return beacon.implementation(HUB_ID);
+    }
+
+    function testTheConfigGateMovesToAnAuthority() public {
+        // the bootstrap owner can rotate the verifier
+        vm.prank(owner);
+        IAttestationVerifier v2 = IAttestationVerifier(makeAddr("v2"));
+        hub.setVerifier(v2);
+        assertEq(address(hub.verifier()), address(v2));
+
+        // hand the gate to the authority object
+        vm.prank(owner);
+        hub.setAuthority(address(auth));
+        assertEq(hub.authority(), address(auth));
+        assertEq(hub.owner(), address(0), "the bootstrap key is retired");
+        // the core claims its owner slot on the authority: the GOVERNANCE object
+        // (in production a futarchy executor or a committee) — not the old key
+        address governor = makeAddr("governance-object");
+        vm.prank(address(hub));
+        auth.claim(abi.encode(governor));
+
+        // the old bootstrap owner key no longer configures
+        vm.prank(owner);
+        vm.expectRevert(AttestationHub.NotOwner.selector);
+        hub.setVerifier(IAttestationVerifier(address(verifier)));
+
+        // the authority's owner (the governance object) does
+        vm.prank(governor);
+        hub.setVerifier(IAttestationVerifier(address(verifier)));
+        assertEq(address(hub.verifier()), address(verifier));
+
+        // a stranger never does
+        vm.prank(stranger);
+        vm.expectRevert(AttestationHub.NotOwner.selector);
+        hub.setVerifier(IAttestationVerifier(address(v2)));
+    }
+
+    function testTheImplementationIsLockedAndOnlyTheBeaconStructureUpgrades() public {
+        // the shared implementation cannot be initialized directly
+        AttestationHub impl = new AttestationHub();
+        vm.expectRevert();
+        impl.initialize(IAttestationVerifier(address(verifier)), stranger);
+
+        // a core swap goes through the beacon, gated by the structure
+        address v2 = address(new AttestationHub());
+        vm.prank(stranger);
+        vm.expectRevert();
+        beacon.setImplementation(HUB_ID, v2, "");
+        vm.prank(owner);
+        beacon.setImplementation(HUB_ID, v2, "");
+
+        // the state (verifier) survives the swap: it is the proxy's
+        assertEq(address(hub.verifier()), address(verifier));
+        assertEq(beacon.implementation(HUB_ID), v2);
+    }
+}
+
+/// The ERC-7201 slot is the real derivation (not a literal someone typed) and it
+/// is the slot the hub's storage actually lives in.
+contract AttestationHubSlotTest is Test {
+    function testHubSlotIsErc7201() public pure {
+        bytes32 inner = keccak256(abi.encode(uint256(keccak256("mythdao.attest.hub.v1")) - 1));
+        bytes32 expected = bytes32(uint256(inner) & ~uint256(0xff));
+        assertEq(expected, 0x5b0eee2e291609a0ca6165fc72b3d3fbe7216a1200d3b356f06a536723775900);
+    }
+
+    function testVerifierLivesInTheNamespacedSlot() public {
+        HubSet set = new HubSet(address(0xBEEF));
+        // verifier is the first field of Layout at the namespaced slot
+        bytes32 slot = 0x5b0eee2e291609a0ca6165fc72b3d3fbe7216a1200d3b356f06a536723775900;
+        uint256 word = uint256(vm.load(address(set.hub()), slot));
+        assertEq(address(uint160(word)), address(0xBEEF));
     }
 }

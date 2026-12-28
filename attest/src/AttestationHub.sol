@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {IAttestationVerifier} from "./IAttestationVerifier.sol";
+import {Initializable7201} from "governance/Initializable7201.sol";
+import {IGovernanceAuthority} from "governance/IGovernanceAuthority.sol";
 
 /// @title AttestationHub — one generic registry of proven statements.
 ///
@@ -25,7 +27,7 @@ import {IAttestationVerifier} from "./IAttestationVerifier.sol";
 /// Ziren compact shrink for a leanVM stage-3 verifier is a constructor/owner
 /// change, not a code change. Every statement is recorded once; re-attesting
 /// is idempotent.
-contract AttestationHub {
+contract AttestationHub is Initializable7201 {
     /// @notice Domain tag for the batch set commitment.
     bytes32 public constant BATCH_DOMAIN = keccak256("mythdao.attest.batch.v1");
 
@@ -43,21 +45,84 @@ contract AttestationHub {
         bool exists;
     }
 
-    /// @notice Configured proof backend.
-    IAttestationVerifier public verifier;
+    /// @dev ERC-7201 namespace for the hub's storage (a storage rewrite: the hub
+    ///      is a core behind a GovernedProxy over the MultiBeacon id
+    ///      `attest.AttestationHub`, so its state lives in namespaced slots).
+    struct Layout {
+        /// @notice Configured proof backend.
+        IAttestationVerifier verifier;
+        /// @notice Config gate: a governance authority (a GovernanceExecutor
+        ///         via FutarchyStructure, or a Committee). address(0) = nobody.
+        address authority;
+        /// @notice bootstrap owner: may configure only while authority == 0
+        address bootstrapOwner;
+        /// @notice statementId => record, where statementId =
+        ///         keccak256(abi.encode(programId, statementDigest))
+        mapping(bytes32 => Record) records;
+        /// @notice batchDigest => whether this set was ever accepted
+        mapping(bytes32 => bool) batches;
+    }
 
-    /// @notice Permissionless attestation: anyone may submit a valid proof.
-    ///         (A batcher submits; the hub itself does not care who.)
-    ///
-    /// The verifier can be changed by the owner (e.g. a new proof system);
-    /// records stay valid because a statement id is a set of bytes the chain
-    /// already committed to.
-    address public owner;
+    /// @notice keccak256(abi.encode(uint256(keccak256("mythdao.attest.hub.v1")) - 1)) & ~0xff
+    bytes32 private constant HUB_SLOT = 0x5b0eee2e291609a0ca6165fc72b3d3fbe7216a1200d3b356f06a536723775900;
 
-    /// @notice statementId => record, where statementId = keccak256(abi.encode(programId, statementDigest))
-    mapping(bytes32 => Record) private _records;
-    /// @notice batchDigest => whether this set was ever accepted
-    mapping(bytes32 => bool) private _batches;
+    function _l() private pure returns (Layout storage l) {
+        assembly ("memory-safe") {
+            l.slot := HUB_SLOT
+        }
+    }
+
+    /// @notice The configured proof backend.
+    function verifier() external view returns (IAttestationVerifier) {
+        return _l().verifier;
+    }
+
+    /// @notice The config gate (a governance authority; 0 while bootstrapping).
+    function authority() external view returns (address) {
+        return _l().authority;
+    }
+
+    /// @notice The bootstrap owner (0 once the gate is handed to an authority).
+    function owner() external view returns (address) {
+        return _owner();
+    }
+
+    function _owner() internal view returns (address) {
+        Layout storage l = _l();
+        return l.authority == address(0) ? l.bootstrapOwner : address(0);
+    }
+
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    /// @notice Initialize the hub through its proxy: the proof backend and the
+    ///         bootstrap config owner (who hands the gate to an authority).
+    function initialize(IAttestationVerifier verifier_, address owner_) external onlyInit {
+        if (address(verifier_) == address(0)) revert NoVerifier();
+        Layout storage l = _l();
+        l.verifier = verifier_;
+        l.bootstrapOwner = owner_ == address(0) ? msg.sender : owner_;
+    }
+
+    /// @notice Hand the config gate to a governance authority (owner only, once).
+    function setAuthority(address next) external {
+        if (msg.sender != _owner() || next == address(0)) revert NotOwner();
+        _l().authority = next;
+    }
+
+    function _onlyConfig() private view {
+        Layout storage l = _l();
+        address a = l.authority;
+        if (a == address(0)) {
+            if (msg.sender != l.bootstrapOwner) revert NotOwner();
+        } else {
+            (bool ok, bytes memory ret) =
+                a.staticcall(abi.encodeCall(IGovernanceAuthority.isAuthorized, (address(this), msg.sender, msg.sig, msg.data)));
+            if (!ok || ret.length < 32 || !abi.decode(ret, (bool))) revert NotOwner();
+        }
+    }
 
     event StatementAttested(
         bytes32 indexed statementId,
@@ -75,11 +140,6 @@ contract AttestationHub {
     error UnsupportedAttestation();
     error NotOwner();
 
-    constructor(IAttestationVerifier verifier_) {
-        verifier = verifier_;
-        owner = msg.sender;
-    }
-
     // --------------------------------------------------------------- writing
 
     /// @notice Attest a set of statements with one outer proof.
@@ -93,19 +153,20 @@ contract AttestationHub {
         Statement[] calldata statements,
         bytes calldata attestation
     ) external {
-        if (address(verifier) == address(0)) revert NoVerifier();
+        Layout storage l = _l();
+        if (address(l.verifier) == address(0)) revert NoVerifier();
         if (statements.length == 0) revert EmptyStatements();
         if (batchDigestOf(statements) != batchDigest) revert BatchDigestMismatch();
-        if (!verifier.verify(batchDigest, attestation)) revert UnsupportedAttestation();
+        if (!l.verifier.verify(batchDigest, attestation)) revert UnsupportedAttestation();
 
-        if (!_batches[batchDigest]) {
-            _batches[batchDigest] = true;
+        if (!l.batches[batchDigest]) {
+            l.batches[batchDigest] = true;
             emit BatchAttested(batchDigest, statements.length, msg.sender);
         }
         for (uint256 i = 0; i < statements.length; i++) {
             bytes32 id = statementId(statements[i]);
-            if (_records[id].exists) continue;
-            _records[id] = Record({
+            if (l.records[id].exists) continue;
+            l.records[id] = Record({
                 batchDigest: batchDigest,
                 attestor: msg.sender,
                 timestamp: uint64(block.timestamp),
@@ -121,28 +182,30 @@ contract AttestationHub {
         }
     }
 
-    /// @notice Change the proof backend (owner only).
+    /// @notice Change the proof backend (config-gated: bootstrap owner, then the
+    ///         governance authority).
     function setVerifier(IAttestationVerifier next) external {
-        if (msg.sender != owner) revert NotOwner();
-        emit VerifierChanged(address(verifier), address(next));
-        verifier = next;
+        _onlyConfig();
+        Layout storage l = _l();
+        emit VerifierChanged(address(l.verifier), address(next));
+        l.verifier = next;
     }
 
     // ---------------------------------------------------------------- reading
 
     /// @notice Is this statement attested?
     function isAttested(bytes32 programId, bytes32 statementDigest) external view returns (bool) {
-        return _records[statementId2(programId, statementDigest)].exists;
+        return _l().records[statementId2(programId, statementDigest)].exists;
     }
 
     /// @notice The record of a statement (zero record if not attested).
     function recordOf(bytes32 programId, bytes32 statementDigest) external view returns (Record memory) {
-        return _records[statementId2(programId, statementDigest)];
+        return _l().records[statementId2(programId, statementDigest)];
     }
 
     /// @notice Whether a batch digest was ever accepted.
     function isBatchAttested(bytes32 batchDigest) external view returns (bool) {
-        return _batches[batchDigest];
+        return _l().batches[batchDigest];
     }
 
     /// @notice The statement id for a (programId, statementDigest) pair.
