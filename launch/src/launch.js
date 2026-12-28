@@ -91,10 +91,44 @@ export async function runLaunch(specPath, opts) {
   cfg.chainId = Number(net.chainId);
 
   // 4. governance surface (read on-chain owners; the dApp renders this)
+  //
+  // G-9: three kinds —
+  //   ownable        → owner() / transferOwnership
+  //   beacon         → a MultiBeacon: per-id implementation + the structure's
+  //                    owner (the structure decides swaps; there is no
+  //                    UpgradeableBeacon owner()/upgradeTo() any more)
+  //   governedProxy  → the proxy's identity: beacon, id, implementation
   const governance = [];
   for (const g of spec.governance ?? []) {
     const address = cfg[g.configKey];
     if (!address) throw new Error(`governance entry ${g.name}: config key ${g.configKey} missing`);
+    if (g.kind === "beacon") {
+      const b = new Contract(address, [
+        "function structureOf(bytes32) view returns (address)",
+        "function implementation(bytes32) view returns (address)",
+      ], provider);
+      const ids = (g.ids ?? []).map((key) => cfg[key]).filter(Boolean);
+      const rows = [];
+      for (const id of ids) {
+        const structure = await b.structureOf(id);
+        const s = new Contract(structure, ["function owner() view returns (address)"], provider);
+        rows.push({ id, structure, owner: await s.owner(), implementation: await b.implementation(id) });
+      }
+      governance.push({ name: g.name, address, kind: "beacon", ids, rows });
+      continue;
+    }
+    if (g.kind === "governedProxy") {
+      const p = new Contract(address, [
+        "function beacon() view returns (address)",
+        "function id() view returns (bytes32)",
+        "function implementation() view returns (address)",
+      ], provider);
+      governance.push({
+        name: g.name, address, kind: "governedProxy",
+        beacon: await p.beacon(), id: await p.id(), implementation: await p.implementation(),
+      });
+      continue;
+    }
     const c = new Contract(address, ["function owner() view returns (address)"], provider);
     governance.push({ name: g.name, address, kind: g.kind, owner: await c.owner() });
   }

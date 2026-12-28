@@ -76,8 +76,15 @@ async function main() {
     // balance → anvil → swap → private → bridge; a real chain would bridge).
     // The funding MODE is exercised and the record carries the provenance.
     assert(["anvil_setBalance", "bridge"].includes(record.funding.via), `funding mode: ${record.funding.via}`);
-    assert(record.governance.length === 5, "governance record");
-    assert(record.governance.every((g) => g.owner === ME), "deployer owns the stack");
+    // G-9: the markets governance surface is one MultiBeacon (ids event+outcome,
+    // per-id structure owner) plus three governed proxies (factory/credits/resolver).
+    assert(record.governance.length === 4, `governance record (got ${record.governance.length})`);
+    const b = record.governance.find((g) => g.kind === "beacon");
+    assert(b && b.rows.length === 2, "the MultiBeacon records both ids");
+    for (const r of b.rows) assert(r.owner === ME, `deployer owns the ${r.id} structure`);
+    for (const g of record.governance.filter((g) => g.kind === "governedProxy")) {
+      assert(g.beacon && g.id && g.implementation, `${g.name}: governed-proxy identity recorded`);
+    }
     console.log("P-5 e2e: PASS (bridge-funded launch on chain B)");
   } finally {
     clearInterval(relayer);
